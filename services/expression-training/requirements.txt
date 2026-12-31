@@ -1,0 +1,7 @@
+pandas
+numpy
+matplotlib
+scikit-learn
+mlxtend
+tensorflow==2.12.0
+jupyter

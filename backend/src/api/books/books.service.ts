@@ -1,0 +1,139 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { BookQueryDto, RecommendedBookQueryDto } from './dto/books.dto';
+import { Book, Prisma } from '@prisma/client';
+import { Meta } from 'src/common/type';
+import { MlService } from '../ml/ml.service';
+
+@Injectable()
+export class BooksService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mlService: MlService,
+  ) {}
+
+  async findAll(query: BookQueryDto): Promise<{ data: Book[]; meta: Meta }> {
+    const { author, publisher, title, endYear, startYear } = query;
+    const safePage = Math.max(1, Number(query.page) || 1);
+    const safeTake = Math.min(100, Math.max(1, Number(query.take) || 25));
+    const skip = (safePage - 1) * safeTake;
+
+    const where = {
+      title: {
+        contains: title,
+        mode: Prisma.QueryMode.insensitive,
+      },
+      author: {
+        contains: author,
+        mode: Prisma.QueryMode.insensitive,
+      },
+      publisher: {
+        contains: publisher,
+        mode: Prisma.QueryMode.insensitive,
+      },
+      year_of_publication: {
+        lte: endYear,
+        gte: startYear,
+      },
+    };
+
+    const [books, total] = await Promise.all([
+      this.prisma.book.findMany({
+        where,
+        orderBy: { title: 'asc' },
+        skip,
+        take: safeTake,
+      }),
+
+      this.prisma.book.count({
+        where,
+      }),
+    ]);
+
+    return {
+      data: books,
+      meta: {
+        total,
+        totalItems: total,
+        currentPage: safePage,
+        take: safeTake,
+        totalPages: Math.max(1, Math.ceil(total / safeTake)),
+      },
+    };
+  }
+
+  findOne(id: string) {
+    return this.prisma.book.findUnique({
+      where: { id },
+    });
+  }
+
+  async findInIsbnList(isbnList: string[], take = 10) {
+    return await this.prisma.book.findMany({
+      where: {
+        isbn: {
+          in: isbnList,
+        },
+      },
+      take,
+    });
+  }
+
+  async getRecommendedBooks({ isbn, count = 20 }: RecommendedBookQueryDto) {
+    if (!isbn) {
+      const books = await this.prisma.book.findMany();
+
+      if (!books.length)
+        throw new BadRequestException(
+          'No isbn provided or no books in the database',
+        );
+
+      const maxLength = books.length;
+      const randomIndex = Math.floor(Math.random() * maxLength);
+      isbn = books[randomIndex].isbn;
+    }
+
+    const { books } = await this.mlService.getHybridBooks({ isbn, count });
+
+    return await this.findInIsbnList(books, count);
+  }
+
+  async getBookReviews(bookId: string) {
+    const book = await this.prisma.book.findUnique({
+      where: { id: bookId },
+    });
+
+    if (!book) throw new NotFoundException('Book not found');
+
+    return await this.mlService.getBookReviews(book.book_path);
+  }
+
+  async getBooksByExpression(expressionDto: {
+    imageString64: string;
+    take: number;
+  }): Promise<{ books: Book[]; expression: string; genres: string[] }> {
+    const { imageString64, take = 10 } = expressionDto;
+
+    const { emotion } = await this.mlService.detectExpression({
+      imageString64,
+    });
+
+    const { books: isbnList, genres } =
+      await this.mlService.getExpressionBasedRecommendation({
+        expression: emotion,
+        count: take,
+      });
+
+    const books = await this.findInIsbnList(isbnList, take);
+    return {
+      expression: emotion,
+      genres,
+      books,
+    };
+  }
+}
+

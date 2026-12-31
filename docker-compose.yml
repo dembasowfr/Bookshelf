@@ -1,0 +1,105 @@
+name: bookshelf
+
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bookshelf}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bookshelf}
+      POSTGRES_DB: ${POSTGRES_DB:-bookshelf}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bookshelf} -d ${POSTGRES_DB:-bookshelf}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  hybrid:
+    build:
+      context: ./services/hybrid
+    restart: unless-stopped
+    ports:
+      - "8001:80"
+    volumes:
+      - ./services/hybrid/app/model:/app/app/model
+
+  expression:
+    build:
+      context: ./services/expression
+    restart: unless-stopped
+    ports:
+      - "8002:5000"
+    environment:
+      PORT: 5000
+    volumes:
+      - ./services/expression:/app
+
+  emotion:
+    build:
+      context: ./services/emotion
+    restart: unless-stopped
+    ports:
+      - "8003:80"
+    volumes:
+      - ./services/emotion/app/model:/app/app/model
+
+  reviews:
+    build:
+      context: ./services/reviews
+    restart: unless-stopped
+    ports:
+      - "8004:80"
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      hybrid:
+        condition: service_started
+      expression:
+        condition: service_started
+      emotion:
+        condition: service_started
+      reviews:
+        condition: service_started
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./bookshelf-books-seed.sql:/app/bookshelf-books-seed.sql:ro
+    environment:
+      PORT: 5001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bookshelf}:${POSTGRES_PASSWORD:-bookshelf}@db:5432/${POSTGRES_DB:-bookshelf}?schema=public
+      GAUTH_CLIENT_ID: ${GAUTH_CLIENT_ID:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      ML_API_URL: http://hybrid:80
+      EXPRESSION_API_URL: http://expression:5000
+      EMOTION_API_URL: http://emotion:80
+      REVIEW_API_URL: http://reviews:80
+      BOOK_SEED_FILE: /app/bookshelf-books-seed.sql
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-demo@bookshelf.local}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-Demo1234!}
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:5001/api}
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+
+volumes:
+  pgdata:
+

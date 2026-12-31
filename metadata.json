@@ -1,0 +1,6 @@
+{
+  "name": "BookShelf",
+  "description": "Reconstructed Ohara: BookShelf multi-service book sharing and hybrid recommendation platform with minimal fixes, Docker Compose, and handover report.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

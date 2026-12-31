@@ -1,0 +1,71 @@
+databases:
+  - name: bookshelf-db
+    plan: free
+    databaseName: bookshelf
+    user: bookshelf
+
+services:
+  - type: web
+    name: bookshelf-hybrid
+    runtime: docker
+    plan: free
+    rootDir: services/hybrid
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+
+  - type: web
+    name: bookshelf-emotion
+    runtime: docker
+    plan: free
+    rootDir: services/emotion
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+
+  - type: web
+    name: bookshelf-backend
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: "5001"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: bookshelf-db
+          property: connectionString
+      - key: ML_API_URL
+        fromService:
+          type: web
+          name: bookshelf-hybrid
+          property: hostport
+      - key: EMOTION_API_URL
+        fromService:
+          type: web
+          name: bookshelf-emotion
+          property: hostport
+      - key: EXPRESSION_API_URL
+        sync: false
+      - key: REVIEW_API_URL
+        sync: false
+      - key: GAUTH_CLIENT_ID
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+
+  - type: web
+    name: bookshelf-frontend
+    runtime: docker
+    plan: free
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: bookshelf-backend
+          property: host
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false

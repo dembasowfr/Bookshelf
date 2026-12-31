@@ -1,0 +1,3190 @@
+# BookShelf backend (NestJS + Prisma)
+
+This file contains the full source of the BookShelf backend (NestJS + Prisma). Each section starts with the file path.
+
+
+
+===== .env.example =====
+
+PORT=8000
+GAUTH_CLIENT_ID=GAUTH_CLIENT_ID
+DATABASE_URL=DATABASE_URL
+POSTGRES_USER=myuser
+POSTGRES_PASSWORD=mypassword
+POSTGRES_DB=mydatabase
+SESSION_SECRET=SESSION_SECRET
+JWT_SECRET=JWT_SECRET
+ML_API_URL=http://localhost:8001
+EXPRESSION_API_URL=http://localhost:8002
+EMOTION_API_URL=http://localhost:8003
+REVIEW_API_URL=http://localhost:8004
+
+===== .eslintignore =====
+
+node_modules
+package.lock.json
+build
+
+===== .eslintrc.js =====
+
+module.exports = {
+  parser: '@typescript-eslint/parser',
+  parserOptions: {
+    project: 'tsconfig.json',
+    tsconfigRootDir: __dirname,
+    sourceType: 'module',
+  },
+  plugins: ['@typescript-eslint/eslint-plugin'],
+  extends: [
+    'plugin:@typescript-eslint/recommended',
+    'plugin:prettier/recommended',
+  ],
+  root: true,
+  env: {
+    node: true,
+    jest: true,
+  },
+  ignorePatterns: ['.eslintrc.js'],
+  rules: {
+    '@typescript-eslint/interface-name-prefix': 'off',
+    '@typescript-eslint/explicit-function-return-type': 'off',
+    '@typescript-eslint/explicit-module-boundary-types': 'off',
+    '@typescript-eslint/no-explicit-any': 'off',
+    '@typescript-eslint/no-unused-vars': 'warn',
+    'no-console': 'warn',
+    'no-duplicate-imports': 'error',
+  },
+};
+
+
+===== .gitignore =====
+
+# compiled output
+/dist
+/node_modules
+
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# OS
+.DS_Store
+
+# Tests
+/coverage
+/.nyc_output
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# misc
+.env*
+!.env.example
+
+===== .husky/pre-commit =====
+
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+npm run format && npm run lint
+
+
+===== .husky/pre-push =====
+
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+BRANCH=`git rev-parse --abbrev-ref HEAD`
+PROTECTED_BRANCHES="^(main|staging)"
+
+echo -e "\n🚀 Pushing to remote $BRANCH branch..."
+
+if [[ "$BRANCH" =~ $PROTECTED_BRANCHES ]]
+then
+  echo -e "\n🚫 Cannot push to remote $BRANCH branch, please create your own branch and use PR." && exit 1
+fi
+
+exit 0
+
+
+===== .prettierignore =====
+
+node_modules
+package.lock.json
+build
+
+===== .prettierrc =====
+
+{
+  "singleQuote": true,
+  "tabWidth": 2,
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "jsxSingleQuote": false,
+  "semi": true,
+  "trailingComma": "all"
+}
+
+
+===== README.md =====
+
+## Pre-requisites
+
+- Docker with docker compose installed
+- env file with the following variables
+  - GAUTH_CLIENT_ID
+  - DATABASE_URL
+  - SESSION_SECRET
+  - JWT_SECRET
+  - ML_API_URL
+
+## Installation
+
+```bash
+$ npm start:init:dev
+```
+
+## Running the app
+
+```bash
+# development
+$ npm run start
+
+# watch mode
+$ npm run start:dev
+
+# production mode
+$ npm run start:prod
+```
+
+## Test
+
+```bash
+# unit tests
+$ npm run test
+
+# pre e2e tests
+$ pretest:e2e
+
+# e2e tests
+$ npm run test:e2e
+
+# test coverage
+$ npm run test:cov
+```
+
+
+===== docker-compose.yml =====
+
+version: '3.8'
+name: bitirme
+services:
+  expression:
+    image: oharabookshelf/expression
+    restart: always
+    ports:
+      - 8002:5000
+    volumes:
+      - ~/bitirme_volume/expression:/app/data
+
+  hybrid:
+    image: oharabookshelf/hybrid
+    restart: always
+    ports:
+      - 8001:80
+    volumes:
+      - ~/bitirme_volume/hybrid:/app/data
+
+  emotion:
+    image: oharabookshelf/emotion
+    restart: always
+    ports:
+      - 8003:80
+    volumes:
+      - ~/bitirme_volume/emotion:/app/data
+
+  reviews:
+    image: oharabookshelf/reviews
+    restart: always
+    ports:
+      - 8004:80
+    volumes:
+      - ~/bitirme_volume/reviews:/app/data
+
+  db:
+    image: oharabookshelf/db
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - 5433:5432
+    volumes:
+      - ~/bitirme_volume/pgdata:/var/lib/postgresql/data
+
+
+===== nest-cli.json =====
+
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "src"
+}
+
+
+===== package.json =====
+
+{
+  "name": "server",
+  "version": "0.0.1",
+  "description": "",
+  "author": "",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "prebuild": "rimraf dist",
+    "build": "nest build",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:debug": "nest start --debug --watch",
+    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
+    "pretest:e2e": "npm run db:test:restart",
+    "test:e2e": "jest --watch --no-cache --config ./test/jest-e2e.json",
+    "prepare": "husky install"
+  },
+  "dependencies": {
+    "@nestjs/axios": "^1.0.1",
+    "@nestjs/common": "^9.0.0",
+    "@nestjs/config": "^2.2.0",
+    "@nestjs/core": "^9.0.0",
+    "@nestjs/jwt": "^9.0.0",
+    "@nestjs/mapped-types": "*",
+    "@nestjs/passport": "^9.0.0",
+    "@nestjs/platform-express": "^9.0.0",
+    "@prisma/client": "^4.5.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.13.2",
+    "csv-parser": "^3.0.0",
+    "dotenv": "^16.0.3",
+    "express-session": "^1.17.3",
+    "google-auth-library": "^8.7.0",
+    "morgan": "^1.10.0",
+    "passport": "^0.6.0",
+    "passport-custom": "^1.1.1",
+    "passport-google-oauth20": "^2.0.0",
+    "passport-jwt": "^4.0.0",
+    "passport-local": "^1.0.0",
+    "reflect-metadata": "^0.1.13",
+    "rimraf": "^3.0.2",
+    "rxjs": "^7.2.0"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^9.0.0",
+    "@nestjs/schematics": "^9.0.0",
+    "@nestjs/testing": "^9.0.0",
+    "@types/express": "^4.17.13",
+    "@types/express-session": "^1.17.5",
+    "@types/jest": "28.1.8",
+    "@types/node": "^16.0.0",
+    "@types/passport-google-oauth20": "^2.0.11",
+    "@types/passport-jwt": "^3.0.7",
+    "@types/passport-local": "^1.0.34",
+    "@types/supertest": "^2.0.11",
+    "@typescript-eslint/eslint-plugin": "^5.0.0",
+    "@typescript-eslint/parser": "^5.0.0",
+    "eslint": "^8.0.1",
+    "eslint-config-prettier": "^8.3.0",
+    "eslint-plugin-prettier": "^4.0.0",
+    "husky": "^8.0.0",
+    "jest": "28.1.3",
+    "pactum": "^3.2.3",
+    "prettier": "^2.3.2",
+    "prisma": "^4.5.0",
+    "source-map-support": "^0.5.20",
+    "supertest": "^6.1.3",
+    "ts-jest": "28.0.8",
+    "ts-loader": "^9.2.3",
+    "ts-node": "^10.0.0",
+    "tsconfig-paths": "4.1.0",
+    "typescript": "^4.7.4"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "collectCoverageFrom": [
+      "**/*.(t|j)s"
+    ],
+    "coverageDirectory": "../coverage",
+    "testEnvironment": "node"
+  },
+  "husky": {
+    "hooks": {
+      "pre-commit": "./.husky/pre-commit",
+      "pre-push": "./.husky/pre-push $HUSKY_GIT_STDIN"
+    }
+  }
+}
+
+
+===== prisma/migrations/20230101115211_initial/migration.sql =====
+
+-- CreateEnum
+CREATE TYPE "Visibility" AS ENUM ('PUBLIC', 'PRIVATE');
+
+-- CreateTable
+CREATE TABLE "User" (
+    "id" TEXT NOT NULL,
+    "firstName" TEXT NOT NULL,
+    "lastName" TEXT NOT NULL,
+    "sub" TEXT NOT NULL,
+    "profileImgUrl" TEXT NOT NULL,
+
+    CONSTRAINT "User_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Book" (
+    "id" TEXT NOT NULL,
+    "isbn" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "author" TEXT NOT NULL,
+    "year_of_publication" INTEGER NOT NULL,
+    "publisher" TEXT NOT NULL,
+    "image_url_s" TEXT,
+    "image_url_m" TEXT,
+    "image_url_l" TEXT,
+    "description" TEXT,
+    "genres" TEXT[],
+
+    CONSTRAINT "Book_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "Bookshelf" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "description" TEXT,
+    "visible" "Visibility" NOT NULL DEFAULT 'PRIVATE',
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    "userId" TEXT NOT NULL,
+
+    CONSTRAINT "Bookshelf_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "BookshelfBook" (
+    "bookshelfId" TEXT NOT NULL,
+    "bookId" TEXT NOT NULL,
+    "assignedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "BookshelfBook_pkey" PRIMARY KEY ("bookshelfId","bookId")
+);
+
+-- CreateTable
+CREATE TABLE "Forkedshelf" (
+    "id" TEXT NOT NULL,
+    "readerId" TEXT NOT NULL,
+    "bookshelfId" TEXT NOT NULL,
+
+    CONSTRAINT "Forkedshelf_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "User_sub_key" ON "User"("sub");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Book_isbn_key" ON "Book"("isbn");
+
+-- AddForeignKey
+ALTER TABLE "Bookshelf" ADD CONSTRAINT "Bookshelf_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "BookshelfBook" ADD CONSTRAINT "BookshelfBook_bookshelfId_fkey" FOREIGN KEY ("bookshelfId") REFERENCES "Bookshelf"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "BookshelfBook" ADD CONSTRAINT "BookshelfBook_bookId_fkey" FOREIGN KEY ("bookId") REFERENCES "Book"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Forkedshelf" ADD CONSTRAINT "Forkedshelf_readerId_fkey" FOREIGN KEY ("readerId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Forkedshelf" ADD CONSTRAINT "Forkedshelf_bookshelfId_fkey" FOREIGN KEY ("bookshelfId") REFERENCES "Bookshelf"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+
+===== prisma/migrations/20230530175248_add_book_path/migration.sql =====
+
+/*
+  Warnings:
+
+  - Added the required column `book_path` to the `Book` table without a default value. This is not possible if the table is not empty.
+
+*/
+-- AlterTable
+ALTER TABLE "Book" ADD COLUMN     "book_path" TEXT NOT NULL;
+
+
+===== prisma/migrations/20230607121753_add_expression_table_to_user_table/migration.sql =====
+
+-- CreateEnum
+CREATE TYPE "Expression" AS ENUM ('HAPPY', 'SAD', 'ANGRY', 'SURPRISED', 'DISGUSTED', 'FEARFUL', 'NEUTRAL');
+
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN     "expression" "Expression" NOT NULL DEFAULT 'NEUTRAL';
+
+
+===== prisma/migrations/20230607131301_fix_missmatched_expression/migration.sql =====
+
+/*
+  Warnings:
+
+  - The values [HAPPY,SAD,ANGRY,SURPRISED,DISGUSTED,FEARFUL,NEUTRAL] on the enum `Expression` will be removed. If these variants are still used in the database, this will fail.
+
+*/
+-- AlterEnum
+BEGIN;
+CREATE TYPE "Expression_new" AS ENUM ('neutral', 'happy', 'sad', 'angry', 'disgust', 'fear', 'surprised');
+ALTER TABLE "User" ALTER COLUMN "expression" DROP DEFAULT;
+ALTER TABLE "User" ALTER COLUMN "expression" TYPE "Expression_new" USING ("expression"::text::"Expression_new");
+ALTER TYPE "Expression" RENAME TO "Expression_old";
+ALTER TYPE "Expression_new" RENAME TO "Expression";
+DROP TYPE "Expression_old";
+ALTER TABLE "User" ALTER COLUMN "expression" SET DEFAULT 'neutral';
+COMMIT;
+
+-- AlterTable
+ALTER TABLE "User" ALTER COLUMN "expression" SET DEFAULT 'neutral';
+
+
+===== prisma/migrations/migration_lock.toml =====
+
+# Please do not edit this file manually
+# It should be added in your version-control system (i.e. Git)
+provider = "postgresql"
+
+===== prisma/schema.prisma =====
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String        @id @default(uuid())
+  firstName     String
+  lastName      String
+  sub           String        @unique
+  profileImgUrl String
+  expression    Expression    @default(neutral)
+  bookshelves   Bookshelf[]
+  forkedshelves Forkedshelf[]
+}
+
+enum Expression {
+  neutral
+  happy
+  sad
+  angry
+  disgust
+  fear
+  surprised
+}
+
+model Book {
+  id                  String          @id @default(uuid())
+  isbn                String          @unique
+  title               String
+  author              String
+  year_of_publication Int
+  publisher           String
+  image_url_s         String?
+  image_url_m         String?
+  image_url_l         String?
+  description         String?
+  genres              String[]
+  book_path           String
+  Bookshelves         BookshelfBook[]
+}
+
+model Bookshelf {
+  id          String          @id @default(uuid())
+  name        String
+  description String?
+  visible     Visibility      @default(PRIVATE)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  userId      String
+  owner       User            @relation(fields: [userId], references: [id])
+  books       BookshelfBook[]
+  userForks   Forkedshelf[]
+}
+
+enum Visibility {
+  PUBLIC
+  PRIVATE
+}
+
+model BookshelfBook {
+  bookshelfId String
+  bookId      String
+  bookshelf   Bookshelf @relation(fields: [bookshelfId], references: [id], onDelete: Cascade)
+  book        Book      @relation(fields: [bookId], references: [id])
+  assignedAt  DateTime  @default(now())
+
+  @@id([bookshelfId, bookId])
+}
+
+model Forkedshelf {
+  id          String    @id @default(uuid())
+  readerId    String
+  bookshelfId String
+  reader      User      @relation(fields: [readerId], references: [id], onDelete: Cascade)
+  bookshelf   Bookshelf @relation(fields: [bookshelfId], references: [id], onDelete: Cascade)
+}
+
+
+===== src/api/auth/auth.controller.ts =====
+
+import { Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Request } from 'express';
+import { GetUser } from '../users/decorator/get-user.decorator';
+import { AuthService } from './auth.service';
+import { AuthenticatedDto } from './dto/req-user.dto';
+import { GoogleClientGuard, JwtAuthGuard } from './guards';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @UseGuards(GoogleClientGuard)
+  @Post('/login')
+  async login(@GetUser('id') userId: string): Promise<AuthenticatedDto> {
+    return this.authService.login(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('user')
+  getUser(@Req() req: Request) {
+    return req.user;
+  }
+}
+
+
+===== src/api/auth/auth.module.ts =====
+
+import { Module } from '@nestjs/common';
+import { PassportModule } from '@nestjs/passport';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { JwtModule } from '@nestjs/jwt';
+import { GoogleClientStrategy, JwtStrategy } from './strategies';
+@Module({
+  imports: [
+    PassportModule,
+    JwtModule.register({
+      secret: process.env.JWT_SECRET,
+      signOptions: { expiresIn: '1d' },
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [AuthService, GoogleClientStrategy, JwtStrategy],
+})
+export class AuthModule {}
+
+
+===== src/api/auth/auth.service.ts =====
+
+import { Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { OAuth2Client } from 'google-auth-library';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import { ReqUserDto } from './dto/req-user.dto';
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private jwtService: JwtService,
+  ) {}
+
+  async login(
+    userId: string,
+  ): Promise<{ user: ReqUserDto; access_token: string }> {
+    const payload = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+    });
+
+    return {
+      user: payload,
+      access_token: this.jwtService.sign(payload),
+    };
+  }
+
+  async validateGoogleToken(token: string): Promise<ReqUserDto> {
+    const client = new OAuth2Client(process.env.GAUTH_CLIENT_ID);
+
+    try {
+      const ticket = await client.verifyIdToken({
+        idToken: token,
+        audience: process.env.GAUTH_CLIENT_ID,
+      });
+
+      const payload = ticket.getPayload();
+
+      // Check if user exists in database
+      const existingUser = await this.prisma.user.findUnique({
+        where: {
+          sub: payload.sub,
+        },
+      });
+
+      // If user exists update user info
+      // If user does not exist create user
+      if (existingUser) {
+        return await this.prisma.user.update({
+          where: {
+            sub: payload.sub,
+          },
+          data: {
+            firstName: payload.given_name,
+            lastName: payload.family_name,
+            profileImgUrl: payload.picture,
+          },
+        });
+      } else {
+        return await this.prisma.user.create({
+          data: {
+            sub: payload.sub,
+            firstName: payload.given_name,
+            lastName: payload.family_name,
+            profileImgUrl: payload.picture,
+          },
+        });
+      }
+    } catch (error) {
+      return error;
+    }
+  }
+}
+
+
+===== src/api/auth/dto/req-user.dto.ts =====
+
+export type ReqUserDto = {
+  id: string;
+  sub: string;
+  firstName: string;
+  lastName: string;
+  profileImgUrl: string;
+};
+
+export type AuthenticatedDto = {
+  user: ReqUserDto;
+  access_token: string;
+};
+
+
+===== src/api/auth/guards/google-client.guard.ts =====
+
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class GoogleClientGuard extends AuthGuard('custom') {}
+
+
+===== src/api/auth/guards/index.ts =====
+
+export { JwtAuthGuard } from './jwt.guard';
+export { GoogleClientGuard } from './google-client.guard';
+
+
+===== src/api/auth/guards/jwt.guard.ts =====
+
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}
+
+
+===== src/api/auth/strategies/google-client.strategy.ts =====
+
+import { Strategy } from 'passport-custom';
+import { PassportStrategy } from '@nestjs/passport';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { AuthService } from '../auth.service';
+import { Request } from 'express';
+
+@Injectable()
+export class GoogleClientStrategy extends PassportStrategy(Strategy) {
+  constructor(private authService: AuthService) {
+    super();
+  }
+
+  async validate(req: Request): Promise<any> {
+    const token = req.headers.authorization.split(' ')[1];
+    const response = await this.authService.validateGoogleToken(token);
+
+    if (response instanceof Error) {
+      throw new UnauthorizedException(response.message || 'Unauthorized');
+    }
+
+    return response;
+  }
+}
+
+
+===== src/api/auth/strategies/index.ts =====
+
+export { JwtStrategy } from './jwt.strategy';
+export { GoogleClientStrategy } from './google-client.strategy';
+
+
+===== src/api/auth/strategies/jwt.strategy.ts =====
+
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { PassportStrategy } from '@nestjs/passport';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy) {
+  constructor(private prisma: PrismaService) {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
+      secretOrKey: process.env.JWT_SECRET,
+    });
+  }
+
+  async validate(payload: any) {
+    const validateUser = await this.prisma.user.findUnique({
+      where: {
+        id: payload.id,
+      },
+    });
+
+    if (!validateUser) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    return payload;
+  }
+}
+
+
+===== src/api/books/books.controller.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { BooksController } from './books.controller';
+import { BooksService } from './books.service';
+
+describe('BooksController', () => {
+  let controller: BooksController;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [BooksController],
+      providers: [BooksService],
+    }).compile();
+
+    controller = module.get<BooksController>(BooksController);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+});
+
+
+===== src/api/books/books.controller.ts =====
+
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Book } from '@prisma/client';
+import { BooksService } from './books.service';
+import { BookQueryDto, RecommendedBookQueryDto } from './dto/books.dto';
+import { Meta } from 'src/common/type';
+
+@Controller('books')
+export class BooksController {
+  constructor(private readonly booksService: BooksService) {}
+
+  @Get()
+  findAll(@Query() query: BookQueryDto): Promise<{ data: Book[]; meta: Meta }> {
+    return this.booksService.findAll(query);
+  }
+
+  @Get('recommended')
+  getRecommendedBooks(@Query() query: RecommendedBookQueryDto) {
+    return this.booksService.getRecommendedBooks(query);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    return this.booksService.findOne(id);
+  }
+
+  @Get(':bookId/reviews')
+  getBookReviews(@Param('bookId') bookId: string) {
+    return this.booksService.getBookReviews(bookId);
+  }
+
+  @Post('by-expression')
+  getBooksByExpression(
+    @Body() expressionDto: { imageString64: string; take: number },
+  ) {
+    return this.booksService.getBooksByExpression(expressionDto);
+  }
+}
+
+
+===== src/api/books/books.module.ts =====
+
+import { Module } from '@nestjs/common';
+import { BooksService } from './books.service';
+import { BooksController } from './books.controller';
+import { HttpModule } from '@nestjs/axios';
+import { MlService } from '../ml/ml.service';
+
+@Module({
+  imports: [HttpModule],
+  controllers: [BooksController],
+  providers: [BooksService, MlService],
+})
+export class BooksModule {}
+
+
+===== src/api/books/books.service.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { BooksService } from './books.service';
+
+describe('BooksService', () => {
+  let service: BooksService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [BooksService],
+    }).compile();
+
+    service = module.get<BooksService>(BooksService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+});
+
+
+===== src/api/books/books.service.ts =====
+
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { BookQueryDto, RecommendedBookQueryDto } from './dto/books.dto';
+import { Book, Prisma } from '@prisma/client';
+import { Meta } from 'src/common/type';
+import { MlService } from '../ml/ml.service';
+
+@Injectable()
+export class BooksService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mlService: MlService,
+  ) {}
+
+  async findAll(query: BookQueryDto): Promise<{ data: Book[]; meta: Meta }> {
+    const { take, author, publisher, title, page, endYear, startYear } = query;
+
+    const where = {
+      title: {
+        contains: title,
+        mode: Prisma.QueryMode.insensitive,
+      },
+      author: {
+        contains: author,
+        mode: Prisma.QueryMode.insensitive,
+      },
+      publisher: {
+        contains: publisher,
+        mode: Prisma.QueryMode.insensitive,
+      },
+      year_of_publication: {
+        lte: endYear,
+        gte: startYear,
+      },
+    };
+
+    const [books, total] = await Promise.all([
+      this.prisma.book.findMany({
+        where,
+        take,
+      }),
+
+      this.prisma.book.count({
+        where,
+      }),
+    ]);
+
+    return {
+      data: books,
+      meta: {
+        total,
+        currentPage: +page,
+        take,
+        totalPages: Math.ceil(total / take),
+      },
+    };
+  }
+
+  findOne(id: string) {
+    return this.prisma.book.findUnique({
+      where: { id },
+    });
+  }
+
+  async findInIsbnList(isbnList: string[], take = 10) {
+    return await this.prisma.book.findMany({
+      where: {
+        isbn: {
+          in: isbnList,
+        },
+      },
+      take,
+    });
+  }
+
+  async getRecommendedBooks({ isbn, count = 20 }: RecommendedBookQueryDto) {
+    if (!isbn) {
+      const books = await this.prisma.book.findMany();
+
+      if (!books.length)
+        throw new BadRequestException(
+          'No isbn provided or no books in the database',
+        );
+
+      const maxLength = books.length;
+      const randomIndex = Math.floor(Math.random() * maxLength);
+      isbn = books[randomIndex].isbn;
+    }
+
+    const { books } = await this.mlService.getHybridBooks({ isbn, count });
+
+    return await this.findInIsbnList(books, count);
+  }
+
+  async getBookReviews(bookId: string) {
+    const book = await this.prisma.book.findUnique({
+      where: { id: bookId },
+    });
+
+    if (!book) throw new NotFoundException('Book not found');
+
+    return await this.mlService.getBookReviews(book.book_path);
+  }
+
+  async getBooksByExpression(expressionDto: {
+    imageString64: string;
+    take: number;
+  }): Promise<{ books: Book[]; expression: string; genres: string[] }> {
+    const { imageString64, take = 10 } = expressionDto;
+
+    const { emotion } = await this.mlService.detectExpression({
+      imageString64,
+    });
+
+    const { books: isbnList, genres } =
+      await this.mlService.getExpressionBasedRecommendation({
+        expression: emotion,
+        count: take,
+      });
+
+    const books = await this.findInIsbnList(isbnList, take);
+    return {
+      expression: emotion,
+      genres,
+      books,
+    };
+  }
+}
+
+
+===== src/api/books/dto/books.dto.ts =====
+
+import { Transform } from 'class-transformer';
+import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+
+export class BookQueryDto {
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsNumber()
+  page?: number = 1;
+
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsNumber()
+  take?: number = 10;
+
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  author?: string;
+
+  @IsOptional()
+  @IsString()
+  publisher?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  startYear?: number = 0;
+
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  endYear?: number = 9999;
+}
+
+export class RecommendedBookQueryDto {
+  @IsOptional()
+  @IsString()
+  isbn?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  count?: number;
+}
+
+export class ReviewsBookQueryDto {
+  @IsNotEmpty({ message: 'isbn is required' })
+  @IsString()
+  bookPath: string;
+}
+
+
+===== src/api/books/entities/book.entity.ts =====
+
+export class Book {
+  id: string;
+
+  isbn: string;
+  title: string;
+  author: string;
+  year_of_publication: number;
+  publisher: string;
+  image_url_s: string;
+  image_url_m: string;
+  image_url_l: string;
+}
+
+
+===== src/api/bookshelves/bookshelves.controller.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { BookshelvesController } from './bookshelves.controller';
+import { BookshelvesService } from './bookshelves.service';
+
+describe('BookshelvesController', () => {
+  let controller: BookshelvesController;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [BookshelvesController],
+      providers: [BookshelvesService],
+    }).compile();
+
+    controller = module.get<BookshelvesController>(BookshelvesController);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+});
+
+
+===== src/api/bookshelves/bookshelves.controller.ts =====
+
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+
+import { BookshelvesService } from './bookshelves.service';
+import {
+  BookshelfQueryDto,
+  RecommendedBookshelfQueryDto,
+} from './dto/bookshelves.dto';
+
+@Controller('bookshelves')
+export class BookshelvesController {
+  constructor(private readonly bookshelvesService: BookshelvesService) {}
+
+  @Get()
+  findAll(@Query() query: BookshelfQueryDto) {
+    return this.bookshelvesService.findAll(query);
+  }
+
+  @Get('popular')
+  findPopular(@Query() query: BookshelfQueryDto) {
+    return this.bookshelvesService.findPopular(query);
+  }
+
+  @Get('recommended')
+  findRecommended(@Query() query: RecommendedBookshelfQueryDto) {
+    return this.bookshelvesService.getRecommendedBookshelves(query);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') bookshelfId: string) {
+    return this.bookshelvesService.findOne(bookshelfId);
+  }
+
+  @Post('by-expression')
+  getBooksByExpression(
+    @Body() expressionDto: { imageString64: string; take: number },
+  ) {
+    return this.bookshelvesService.getBookshelvesByExpression(expressionDto);
+  }
+}
+
+
+===== src/api/bookshelves/bookshelves.module.ts =====
+
+import { Module } from '@nestjs/common';
+import { BookshelvesService } from './bookshelves.service';
+import { BookshelvesController } from './bookshelves.controller';
+import { HttpModule } from '@nestjs/axios';
+import { MlService } from '../ml/ml.service';
+
+@Module({
+  imports: [HttpModule],
+  controllers: [BookshelvesController],
+  providers: [BookshelvesService, MlService],
+})
+export class BookshelvesModule {}
+
+
+===== src/api/bookshelves/bookshelves.service.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { BookshelvesService } from './bookshelves.service';
+
+describe('BookshelvesService', () => {
+  let service: BookshelvesService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [BookshelvesService],
+    }).compile();
+
+    service = module.get<BookshelvesService>(BookshelvesService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+});
+
+
+===== src/api/bookshelves/bookshelves.service.ts =====
+
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  BookshelfQueryDto,
+  RecommendedBookshelfDto,
+  RecommendedBookshelfQueryDto,
+} from './dto/bookshelves.dto';
+import { parseBookshelfQueryString } from './utils/queryParser';
+import { Book, Bookshelf } from '@prisma/client';
+import { Meta } from 'src/common/type';
+import { MlService } from '../ml/ml.service';
+import { MLException } from 'src/exceptions/ml.exception';
+
+@Injectable()
+export class BookshelvesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mlService: MlService,
+  ) {}
+
+  async findAll(queryString: BookshelfQueryDto): Promise<{
+    data: Bookshelf[];
+    meta: Meta;
+  }> {
+    const { take, include, skip } = parseBookshelfQueryString(queryString);
+
+    const [bookshelves, total] = await Promise.all([
+      this.prisma.bookshelf.findMany({
+        where: { visible: 'PUBLIC' },
+        orderBy: { createdAt: 'desc' },
+        take,
+        skip,
+        include,
+      }),
+      this.prisma.bookshelf.count({ where: { visible: 'PUBLIC' } }),
+    ]);
+
+    const totalPages = Math.ceil(total / take);
+
+    return {
+      data: bookshelves,
+      meta: {
+        total,
+        currentPage: +queryString.page,
+        take,
+        totalPages,
+      },
+    };
+  }
+
+  async findPopular(queryString: BookshelfQueryDto) {
+    const { take, include } = parseBookshelfQueryString(queryString);
+
+    const bookshelves = await this.prisma.bookshelf.findMany({
+      where: { visible: 'PUBLIC' },
+      orderBy: { userForks: { _count: 'desc' } },
+      take,
+      include,
+    });
+
+    return bookshelves;
+  }
+
+  async getRecommendedBookshelves({
+    isbn,
+    count = 20,
+  }: RecommendedBookshelfQueryDto) {
+    // If no isbn is provided, get a random isbn from the most popular bookshelves
+    if (!isbn) {
+      const polularBookshelves = await this.findPopular({
+        take: count,
+        books: true,
+      }).then((bookshelves) => {
+        return bookshelves.flatMap((bookshelf) =>
+          bookshelf.books
+            .map((book: { book: Book }) => book.book.isbn)
+            .filter((isbn) => isbn !== undefined),
+        );
+      });
+
+      // If no bookshelves are found, get a random book from the database
+      if (!polularBookshelves.length) {
+        const books = await this.prisma.book.findMany();
+
+        if (!books.length)
+          throw new BadRequestException(
+            'No isbn provided or no books in the database',
+          );
+
+        const maxLength = books.length;
+        const randomIndex = Math.floor(Math.random() * maxLength);
+        isbn = books[randomIndex].isbn;
+      } else {
+        const maxLength = polularBookshelves.length;
+        const randomIndex = Math.floor(Math.random() * maxLength);
+        isbn = polularBookshelves[randomIndex];
+      }
+    }
+
+    return await this.mlService.getHybridBookshelfRecommendations({
+      isbn,
+      count,
+    });
+  }
+
+  async findOne(bookshelfId: string) {
+    return await this.prisma.bookshelf.findUnique({
+      where: { id: bookshelfId },
+      include: {
+        owner: true,
+        books: {
+          include: {
+            book: true,
+          },
+        },
+        _count: {
+          select: {
+            userForks: true,
+            books: true,
+          },
+        },
+      },
+    });
+  }
+
+  async getBookshelvesByExpression({
+    imageString64,
+    count,
+  }: RecommendedBookshelfDto): Promise<{
+    bookshelves: Bookshelf[];
+    expression: string;
+  }> {
+    const { emotion } = await this.mlService.detectExpression({
+      imageString64,
+    });
+
+    if (!emotion) throw new MLException('Error when detecting expression');
+
+    const { books: isbnList } =
+      await this.mlService.getExpressionBasedRecommendation({
+        expression: emotion,
+        count,
+      });
+
+    const bookshelves = await this.prisma.bookshelf.findMany({
+      where: {
+        books: {
+          some: {
+            book: {
+              isbn: { in: isbnList },
+            },
+          },
+        },
+      },
+      include: {
+        owner: true,
+        books: {
+          include: {
+            book: true,
+          },
+        },
+        _count: {
+          select: {
+            userForks: true,
+            books: true,
+          },
+        },
+      },
+      take: count,
+    });
+
+    return {
+      bookshelves,
+      expression: emotion,
+    };
+  }
+}
+
+
+===== src/api/bookshelves/dto/bookshelves.dto.ts =====
+
+import { Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Validate,
+} from 'class-validator';
+import { isValidBase64Image } from 'src/common/lib/validator';
+
+export class RecommendedBookshelfQueryDto {
+  @IsOptional()
+  @IsString()
+  isbn?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsNumber()
+  count?: number;
+}
+
+export class BookshelfQueryDto {
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsNumber()
+  page?: number = 1;
+
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsNumber()
+  take?: number = 10;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true')
+  @IsBoolean()
+  books?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true')
+  @IsBoolean()
+  owner?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true')
+  @IsBoolean()
+  userForks?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true')
+  @IsBoolean()
+  _count?: boolean;
+}
+
+export class RecommendedBookshelfDto extends BookshelfQueryDto {
+  @IsString()
+  @Validate((value: string) => isValidBase64Image(value), {
+    message: 'Invalid base64 encoded image',
+  })
+  imageString64: string;
+
+  @IsOptional()
+  @IsNumber()
+  count?: number = 10;
+}
+
+
+===== src/api/bookshelves/utils/queryParser.ts =====
+
+import { BookshelfQueryDto } from '../dto/bookshelves.dto';
+
+type BookshelfInclude = {
+  owner: boolean;
+  userForks: boolean;
+  books: boolean | { select: { book: boolean } };
+  _count: boolean | { select: { userForks: boolean; books: boolean } };
+};
+
+function parseBookshelfQueryString(queryString: BookshelfQueryDto) {
+  const { page = 1, take = 100, books, owner, userForks, _count } = queryString;
+
+  const skip = (page - 1) * take;
+
+  const include: BookshelfInclude = {
+    owner: false,
+    userForks: false,
+    _count: false,
+    books: false,
+  };
+
+  if (books === true) {
+    include.books = {
+      select: {
+        book: true,
+      },
+    };
+  }
+
+  if (owner === true) {
+    include.owner = true;
+  }
+
+  if (userForks === true) {
+    include.userForks = true;
+  }
+
+  if (_count === true) {
+    include._count = {
+      select: {
+        userForks: true,
+        books: true,
+      },
+    };
+  }
+
+  return {
+    take,
+    include,
+    skip,
+  };
+}
+
+export { parseBookshelfQueryString };
+
+
+===== src/api/ml/dto/ml.dto.ts =====
+
+import { Transform } from 'class-transformer';
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Validate,
+} from 'class-validator';
+import { isValidBase64Image } from 'src/common/lib/validator';
+import { Expression } from 'src/common/type';
+
+export class DetectExpressionDto {
+  @IsString()
+  @Validate((value: string) => isValidBase64Image(value), {
+    message: 'Invalid base64 encoded image',
+  })
+  imageString64: string;
+}
+
+export class ExpressionBasedDto {
+  @IsString()
+  @IsEnum(Expression, { message: 'Invalid expression' })
+  @Transform(({ value }) => value.toLocaleLowerCase())
+  expression: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Transform(({ value }) => (value ? Number(value) : 10))
+  count?: number;
+}
+
+export class HybridRecommentationDto {
+  @IsString()
+  isbn: string;
+
+  @IsNumber()
+  @Transform(({ value }) => Number(value))
+  count: number;
+}
+
+export class ExpressionRecommentationDto extends DetectExpressionDto {
+  @IsString()
+  @Validate((value: string) => isValidBase64Image(value), {
+    message: 'Invalid base64 encoded image',
+  })
+  imageString64: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Transform(({ value }) => (value ? Number(value) : 10))
+  count?: number;
+}
+
+
+===== src/api/ml/ml.controller.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { MlController } from './ml.controller';
+import { MlService } from './ml.service';
+
+describe('MlController', () => {
+  let controller: MlController;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [MlController],
+      providers: [MlService],
+    }).compile();
+
+    controller = module.get<MlController>(MlController);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+});
+
+
+===== src/api/ml/ml.controller.ts =====
+
+import { Controller } from '@nestjs/common';
+import { MlService } from './ml.service';
+
+@Controller('ml')
+export class MlController {
+  constructor(private readonly mlService: MlService) {}
+}
+
+
+===== src/api/ml/ml.module.ts =====
+
+import { Module } from '@nestjs/common';
+import { MlService } from './ml.service';
+import { MlController } from './ml.controller';
+import { HttpModule } from '@nestjs/axios';
+
+@Module({
+  imports: [HttpModule],
+  controllers: [MlController],
+  providers: [MlService],
+})
+export class MlModule {}
+
+
+===== src/api/ml/ml.service.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { MlService } from './ml.service';
+
+describe('MlService', () => {
+  let service: MlService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [MlService],
+    }).compile();
+
+    service = module.get<MlService>(MlService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+});
+
+
+===== src/api/ml/ml.service.ts =====
+
+import { HttpService } from '@nestjs/axios';
+import { Injectable } from '@nestjs/common';
+import { catchError, firstValueFrom } from 'rxjs';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { MLException } from 'src/exceptions/ml.exception';
+import {
+  BookReviewResponse,
+  EmotionResponse,
+  RecommendedResponse,
+} from './types/ml.types';
+import {
+  DetectExpressionDto,
+  ExpressionBasedDto,
+  HybridRecommentationDto,
+} from './dto/ml.dto';
+import { Book, Bookshelf } from '@prisma/client';
+import { AxiosResponse } from 'axios';
+import { BookReview } from 'src/common/type';
+
+@Injectable()
+export class MlService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly httpService: HttpService,
+  ) {}
+
+  async getHybridBooks({
+    isbn,
+    count = 10,
+  }: HybridRecommentationDto): Promise<RecommendedResponse> {
+    const { data } = await firstValueFrom(
+      this.httpService
+        .post(`${process.env.ML_API_URL}/hybrid-recommendation`, {
+          ISBN: {
+            text: isbn,
+          },
+          NUMBER: {
+            count,
+          },
+        })
+        .pipe(
+          catchError(() => {
+            throw new MLException('Error while getting hybrid recommendation');
+          }),
+        ),
+    );
+
+    return data;
+  }
+
+  async getHybridBookRecommendations({
+    isbn,
+    count = 10,
+  }: HybridRecommentationDto): Promise<Book[]> {
+    const { books: isbnList } = await this.getHybridBooks({ isbn, count });
+
+    const books = await this.prisma.book.findMany({
+      where: {
+        isbn: {
+          in: isbnList,
+        },
+      },
+      take: count,
+    });
+
+    return books;
+  }
+
+  async getHybridBookshelfRecommendations({
+    isbn,
+    count = 10,
+  }: HybridRecommentationDto): Promise<Bookshelf[]> {
+    const { books: isbnList } = await this.getHybridBooks({
+      isbn,
+      count,
+    });
+
+    return this.prisma.bookshelf.findMany({
+      where: {
+        visible: 'PUBLIC',
+        books: {
+          some: {
+            book: {
+              isbn: {
+                in: isbnList,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: count,
+      include: {
+        owner: true,
+        _count: {
+          select: {
+            userForks: true,
+            books: true,
+          },
+        },
+      },
+    });
+  }
+
+  async detectExpression(
+    detectExpressionDto: DetectExpressionDto,
+  ): Promise<EmotionResponse> {
+    const { imageString64 } = detectExpressionDto;
+
+    const { data } = await firstValueFrom(
+      this.httpService
+        .post(`${process.env.EXPRESSION_API_URL}/process_image`, {
+          image: imageString64,
+        })
+        .pipe(
+          catchError(() => {
+            throw new MLException('Error when detecting expression');
+          }),
+        ),
+    );
+    return data;
+  }
+
+  async getExpressionBasedRecommendation({
+    expression,
+    count = 10,
+  }: ExpressionBasedDto): Promise<RecommendedResponse> {
+    const { data } = await firstValueFrom(
+      this.httpService
+        .post(`${process.env.EMOTION_API_URL}/emotion-based-recommend`, {
+          emotion: {
+            text: expression,
+          },
+          count: {
+            count,
+          },
+        })
+        .pipe(
+          catchError(() => {
+            throw new MLException(
+              'Error get recommendation based on expression',
+            );
+          }),
+        ),
+    );
+
+    const { data: genres } = await firstValueFrom(
+      this.httpService
+        .post(`${process.env.EMOTION_API_URL}/top_genres`, {
+          emotion: {
+            text: expression,
+          },
+          count: {
+            count,
+          },
+        })
+        .pipe(
+          catchError(() => {
+            throw new MLException(
+              'Error get recommendation based on expression',
+            );
+          }),
+        ),
+    );
+
+    return {
+      books: data.books,
+      genres: genres.genres,
+    };
+  }
+
+  async getBookReviews(book_path: string): Promise<BookReviewResponse> {
+    const res: AxiosResponse<{
+      reviews: BookReview[];
+    }> = await firstValueFrom(
+      this.httpService
+        .post(`${process.env.REVIEW_API_URL}/book-reviews`, {
+          text: book_path,
+        })
+        .pipe(
+          catchError(() => {
+            throw new MLException('Cannot get book reviews from goodreads api');
+          }),
+        ),
+    );
+
+    if (!res.data) {
+      throw new MLException('Cannot get book reviews from goodreads api');
+    }
+
+    const reviews = res.data.reviews.sort((a, b) => b.compound - a.compound);
+    const rating: number =
+      reviews.reduce((acc, cur) => acc + Number(cur.rating), 0) /
+      reviews.length;
+
+    return { reviews, rating };
+  }
+}
+
+
+===== src/api/ml/types/ml.types.ts =====
+
+import { BookReview, Expression } from 'src/common/type';
+
+export type EmotionResponse = { emotion: Expression };
+export type RecommendedResponse = { books: string[]; genres: string[] };
+export type BookReviewResponse = { reviews: BookReview[]; rating: number };
+
+
+===== src/api/users/decorator/get-user.decorator.ts =====
+
+import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+
+export const GetUser = createParamDecorator(
+  (data: string | undefined, ctx: ExecutionContext) => {
+    const request: Express.Request = ctx.switchToHttp().getRequest();
+    if (data) {
+      return request.user[data];
+    }
+    return request.user;
+  },
+);
+
+
+===== src/api/users/dto/create-bookshelf.dto.ts =====
+
+import { Prisma, Visibility } from '@prisma/client';
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+
+export class CreateBookshelfDto implements Prisma.BookshelfCreateInput {
+  @IsNotEmpty()
+  name: string;
+
+  @IsOptional()
+  @IsNotEmpty()
+  description?: string;
+
+  @IsEnum(Visibility)
+  visible: Visibility;
+
+  @IsOptional()
+  @IsString()
+  owner: Prisma.UserCreateNestedOneWithoutBookshelvesInput;
+
+  @IsOptional()
+  @IsString({ each: true })
+  books?: Prisma.BookshelfBookCreateNestedManyWithoutBookshelfInput & string[];
+}
+
+
+===== src/api/users/dto/create-user.dto.ts =====
+
+export class CreateUserDto {}
+
+
+===== src/api/users/dto/query.dto.ts =====
+
+import { Transform } from 'class-transformer';
+import { IsNumber, IsOptional, IsString } from 'class-validator';
+
+export type UsersBookshelfQueryDto = {
+  visible: 'PUBLIC' | 'PRIVATE';
+};
+
+export class UserQueryDto {
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsNumber()
+  page?: number = 1;
+
+  @IsOptional()
+  @Transform(({ value }) => Number(value))
+  @IsNumber()
+  take?: number = 10;
+
+  @IsOptional()
+  @IsString()
+  firstName?: string;
+}
+
+
+===== src/api/users/dto/update-bookshelf.dto.ts =====
+
+import { PartialType } from '@nestjs/mapped-types';
+import { Prisma, Visibility } from '@prisma/client';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { CreateBookshelfDto } from './create-bookshelf.dto';
+
+export class UpdateBookshelfDto extends PartialType(CreateBookshelfDto) {
+  @IsString()
+  @IsString()
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsEnum(Visibility)
+  @IsOptional()
+  visible: Visibility;
+
+  @IsOptional()
+  @IsString()
+  owner: Prisma.UserCreateNestedOneWithoutBookshelvesInput;
+
+  @IsOptional()
+  @IsString({ each: true })
+  books?: Prisma.BookshelfBookCreateNestedManyWithoutBookshelfInput & string[];
+}
+
+
+===== src/api/users/dto/update-user.dto.ts =====
+
+import { PartialType } from '@nestjs/mapped-types';
+import { CreateUserDto } from './create-user.dto';
+
+export class UpdateUserDto extends PartialType(CreateUserDto) {}
+
+
+===== src/api/users/entities/user.entity.ts =====
+
+import { Bookshelf, Forkedshelf, User } from '@prisma/client';
+
+export interface UserDetail extends User {
+  totalForks: number;
+  bookshelves: {
+    public: Bookshelf[];
+    private: Bookshelf[];
+  };
+  forkedshelves: Forkedshelf[];
+}
+
+
+===== src/api/users/users.controller.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { UsersController } from './users.controller';
+import { UsersService } from './users.service';
+
+describe('UsersController', () => {
+  let controller: UsersController;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [UsersController],
+      providers: [UsersService],
+    }).compile();
+
+    controller = module.get<UsersController>(UsersController);
+  });
+
+  it('should be defined', () => {
+    expect(controller).toBeDefined();
+  });
+});
+
+
+===== src/api/users/users.controller.ts =====
+
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Query,
+} from '@nestjs/common';
+import { UsersService } from './users.service';
+import { CreateBookshelfDto } from './dto/create-bookshelf.dto';
+import { UserQueryDto, UsersBookshelfQueryDto } from './dto/query.dto';
+import { GetUser } from './decorator/get-user.decorator';
+import { JwtAuthGuard } from '../auth/guards';
+import { UpdateBookshelfDto } from './dto/update-bookshelf.dto';
+import { Bookshelf, Forkedshelf, User } from '@prisma/client';
+import { UserDetail } from './entities/user.entity';
+import { Meta } from 'src/common/type';
+
+@Controller('users')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  @Get()
+  findUsers(
+    @Query() query: UserQueryDto,
+  ): Promise<{ data: User[]; meta: Meta }> {
+    return this.usersService.findUsers(query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me')
+  getProfile(@GetUser('id') userId: string): Promise<UserDetail> {
+    return this.usersService.getProfile(userId);
+  }
+
+  @Get('popular')
+  getPopularUser(): Promise<User[]> {
+    return this.usersService.getPopularUsers();
+  }
+
+  @Get(':userId')
+  getUser(@Param('userId') userId: string): Promise<User> {
+    return this.usersService.getUser(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('bookshelves')
+  createBookshelf(
+    @Body() createBookshelfDto: CreateBookshelfDto,
+    @GetUser('id') userId: string,
+  ) {
+    return this.usersService.createBookshelf(createBookshelfDto, userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('bookshelves')
+  findAllUsersBookshelf(
+    @Query() query: UsersBookshelfQueryDto,
+    @GetUser('id') userId: string,
+  ): Promise<Bookshelf[]> {
+    return this.usersService.findAllUsersBookshelf(query, userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('bookshelves/:bookshelfId/books/:bookId')
+  deleteBooksInBookshelf(
+    @Param('bookshelfId') bookshelfId: string,
+    @Param('bookId') bookId: string,
+    @GetUser('id') userId: string,
+  ): Promise<{
+    bookshelfId: string;
+    bookId: string;
+  }> {
+    return this.usersService.deleteBookshelfBooks(bookshelfId, bookId, userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('bookshelves/:id')
+  findOne(@Param('id') bookshelfId: string, @GetUser('id') userId: string) {
+    return this.usersService.findOneBookshelf(bookshelfId, userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('bookshelves/:id')
+  updateBookshelf(
+    @Param('id') BookshelfId: string,
+    @Body() updateBookshelfDto: UpdateBookshelfDto,
+    @GetUser('id') userId: string,
+  ) {
+    return this.usersService.updateBookshelf(
+      BookshelfId,
+      updateBookshelfDto,
+      userId,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('bookshelves/:id')
+  deleteBookshelf(
+    @Param('id') bookshelfId: string,
+    @GetUser('id') userId: string,
+  ): Promise<{ bookshelfId: string }> {
+    return this.usersService.deleteBookshelf(bookshelfId, userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('forkshelves')
+  findUserForks(@GetUser('id') userId: string): Promise<Forkedshelf[]> {
+    return this.usersService.findUserForks(userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('forkshelves/:id')
+  getUserForkDetail(
+    @Param('id') forkedshelfId: string,
+    @GetUser('id') userId: string,
+  ): Promise<Forkedshelf> {
+    return this.usersService.getUserForkDetail(forkedshelfId, userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('forkshelves')
+  forkBookshelf(
+    @Body() body: { bookshelfId: string },
+    @GetUser('id') userId: string,
+  ) {
+    return this.usersService.forkBookshelf(body, userId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('forkshelves/:id')
+  deleteUserFork(
+    @Param('id') forkedshelfId: string,
+    @GetUser('id') userId: string,
+  ): Promise<string> {
+    return this.usersService.deleteUserFork(forkedshelfId, userId);
+  }
+}
+
+
+===== src/api/users/users.module.ts =====
+
+import { Module } from '@nestjs/common';
+import { UsersService } from './users.service';
+import { UsersController } from './users.controller';
+
+@Module({
+  controllers: [UsersController],
+  providers: [UsersService],
+})
+export class UsersModule {}
+
+
+===== src/api/users/users.service.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { UsersService } from './users.service';
+
+describe('UsersService', () => {
+  let service: UsersService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [UsersService],
+    }).compile();
+
+    service = module.get<UsersService>(UsersService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+});
+
+
+===== src/api/users/users.service.ts =====
+
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Bookshelf, Forkedshelf, Prisma, User } from '@prisma/client';
+import { Meta } from 'src/common/type';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { CreateBookshelfDto } from './dto/create-bookshelf.dto';
+import { UserQueryDto, UsersBookshelfQueryDto } from './dto/query.dto';
+import { UpdateBookshelfDto } from './dto/update-bookshelf.dto';
+import { UserDetail } from './entities/user.entity';
+
+@Injectable()
+export class UsersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findUsers(query: UserQueryDto): Promise<{ data: User[]; meta: Meta }> {
+    const { take = 10, page = 1, firstName } = query;
+
+    const where = {
+      firstName: {
+        contains: firstName,
+        mode: Prisma.QueryMode.insensitive,
+      },
+    };
+
+    const [users, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        include: {
+          bookshelves: {
+            where: {
+              visible: 'PUBLIC',
+            },
+            include: {
+              books: {
+                include: {
+                  book: true,
+                },
+              },
+              _count: {
+                select: {
+                  userForks: true,
+                  books: true,
+                },
+              },
+            },
+          },
+          _count: {
+            select: {
+              bookshelves: true,
+              forkedshelves: true,
+            },
+          },
+        },
+        take,
+      }),
+
+      this.prisma.user.count({
+        where,
+      }),
+    ]);
+
+    const data = users.map((user) => ({
+      ...user,
+      _count: {
+        ...user._count,
+        bookshelves: user.bookshelves.length,
+      },
+    }));
+
+    return {
+      data,
+      meta: {
+        total,
+        currentPage: +page,
+        take,
+        totalPages: Math.ceil(total / take),
+      },
+    };
+  }
+
+  async getUser(userId: string): Promise<User> {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      include: {
+        bookshelves: {
+          where: {
+            visible: 'PUBLIC',
+          },
+          include: {
+            books: {
+              include: {
+                book: true,
+              },
+            },
+            _count: {
+              select: {
+                userForks: true,
+                books: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: {
+            bookshelves: true,
+            forkedshelves: true,
+          },
+        },
+      },
+    });
+
+    return {
+      ...user,
+      _count: {
+        ...user._count,
+        bookshelves: user.bookshelves.length,
+      },
+    } as User;
+  }
+
+  async getProfile(userId: string): Promise<UserDetail> {
+    const data = await this.prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      include: {
+        bookshelves: {
+          include: {
+            books: {
+              include: {
+                book: true,
+              },
+            },
+            _count: {
+              select: {
+                userForks: true,
+                books: true,
+              },
+            },
+          },
+        },
+        forkedshelves: {
+          where: {
+            bookshelf: { visible: 'PUBLIC' },
+          },
+          include: {
+            bookshelf: {
+              include: {
+                books: {
+                  include: {
+                    book: true,
+                  },
+                },
+                owner: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    profileImgUrl: true,
+                  },
+                },
+                _count: {
+                  select: {
+                    userForks: true,
+                    books: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const totalForks = await this.prisma.forkedshelf.count({
+      where: {
+        bookshelf: { AND: [{ visible: 'PUBLIC', owner: { id: userId } }] },
+      },
+    });
+
+    const bookshelves = data.bookshelves.reduce(
+      (group, bookshelf) => {
+        const { visible } = bookshelf;
+
+        group[visible.toLowerCase()] = group[visible.toLowerCase()] ?? [];
+        group[visible.toLowerCase()].push(bookshelf);
+        return group;
+      },
+      {
+        public: [],
+        private: [],
+      },
+    );
+
+    return { ...data, totalForks, bookshelves };
+  }
+
+  async getPopularUsers(): Promise<User[]> {
+    const bookshelves = await this.prisma.bookshelf.findMany({
+      orderBy: {
+        userForks: {
+          _count: 'desc',
+        },
+      },
+      take: 10,
+    });
+
+    const users = await this.prisma.user.findMany({
+      where: {
+        id: {
+          in: bookshelves.map((bookshelf) => bookshelf.userId),
+        },
+      },
+      include: {
+        bookshelves: {
+          where: {
+            visible: 'PUBLIC',
+          },
+        },
+        _count: {
+          select: {
+            bookshelves: true,
+            forkedshelves: true,
+          },
+        },
+      },
+    });
+
+    return users.map((user) => ({
+      ...user,
+      _count: {
+        ...user._count,
+        bookshelves: user.bookshelves.filter((b) => b.visible === 'PUBLIC')
+          .length,
+      },
+    }));
+  }
+
+  async createBookshelf(
+    createBookshelfDto: CreateBookshelfDto,
+    userId: string,
+  ) {
+    const uniqueBooks = [...new Set(createBookshelfDto.books)];
+
+    return await this.prisma.bookshelf.create({
+      data: {
+        name: createBookshelfDto.name,
+        description: createBookshelfDto.description,
+        visible: createBookshelfDto.visible,
+        owner: { connect: { id: userId } },
+        books: {
+          create: uniqueBooks.map((book) => ({
+            book: { connect: { id: book } },
+          })),
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        visible: true,
+        createdAt: true,
+        books: {
+          select: {
+            book: true,
+          },
+        },
+      },
+    });
+  }
+
+  async findAllUsersBookshelf(query: UsersBookshelfQueryDto, userId: string) {
+    return await this.prisma.bookshelf.findMany({
+      where: {
+        visible: query.visible,
+        userId: userId,
+      },
+      include: {
+        books: {
+          include: {
+            book: true,
+          },
+        },
+      },
+    });
+  }
+
+  async findOneBookshelf(
+    bookshelfId: string,
+    userId: string,
+  ): Promise<Bookshelf> {
+    const bookshelf = await this.prisma.bookshelf.findFirst({
+      where: {
+        AND: [{ id: bookshelfId }, { userId: userId }],
+      },
+      include: {
+        books: {
+          include: {
+            book: true,
+          },
+        },
+        _count: {
+          select: {
+            userForks: true,
+            books: true,
+          },
+        },
+      },
+    });
+
+    if (!bookshelf) {
+      throw new NotFoundException('Bookshelf not found');
+    }
+
+    return bookshelf;
+  }
+
+  async updateBookshelf(
+    bookshelfId: string,
+    updateBookshelfDto: UpdateBookshelfDto,
+    userId: string,
+  ): Promise<Bookshelf> {
+    // * Check if user can edit bookshelf
+    const bookshelf = await this.prisma.bookshelf.findUnique({
+      where: {
+        id: bookshelfId,
+      },
+    });
+
+    if (!bookshelf) {
+      throw new NotFoundException('Bookshelf not found');
+    }
+
+    if (bookshelf.userId !== userId) {
+      throw new UnauthorizedException(
+        'You are not allowed to edit this bookshelf',
+      );
+    }
+
+    const updatedBookshelf = await this.prisma.bookshelf.update({
+      where: { id: bookshelfId },
+      data: {
+        name: updateBookshelfDto.name,
+        description: updateBookshelfDto.description,
+        visible: updateBookshelfDto.visible,
+        ...(updateBookshelfDto.books && updateBookshelfDto.books.length > 0
+          ? {
+              books: {
+                upsert: updateBookshelfDto.books.map((bookId) => ({
+                  where: {
+                    bookshelfId_bookId: {
+                      bookId: bookId,
+                      bookshelfId: bookshelfId,
+                    },
+                  },
+                  create: {
+                    book: { connect: { id: bookId } },
+                  },
+                  update: {},
+                })),
+                deleteMany: {
+                  bookshelfId: bookshelfId,
+                  bookId: {
+                    notIn: updateBookshelfDto.books,
+                  },
+                },
+              },
+            }
+          : {}),
+      },
+      include: {
+        books: {
+          include: {
+            book: true,
+          },
+        },
+        _count: {
+          select: {
+            userForks: true,
+            books: true,
+          },
+        },
+        owner: true,
+      },
+    });
+
+    return updatedBookshelf;
+  }
+
+  async deleteBookshelfBooks(
+    bookshelfId: string,
+    bookId: string,
+    userId: string,
+  ): Promise<{
+    bookshelfId: string;
+    bookId: string;
+  }> {
+    const bookshelf = await this.prisma.bookshelf.findUnique({
+      where: {
+        id: bookshelfId,
+      },
+    });
+
+    if (!bookshelf) {
+      throw new NotFoundException('Bookshelf not found');
+    }
+
+    if (bookshelf.userId !== userId) {
+      throw new UnauthorizedException(
+        'You are not allowed to delete this bookshelf',
+      );
+    }
+
+    await this.prisma.bookshelfBook.delete({
+      where: {
+        bookshelfId_bookId: {
+          bookId,
+          bookshelfId,
+        },
+      },
+    });
+
+    return {
+      bookshelfId,
+      bookId,
+    };
+  }
+
+  async deleteBookshelf(
+    bookshelfId: string,
+    userId: string,
+  ): Promise<{ bookshelfId: string }> {
+    const bookshelf = await this.prisma.bookshelf.findUnique({
+      where: {
+        id: bookshelfId,
+      },
+    });
+
+    if (!bookshelf) {
+      throw new NotFoundException('Bookshelf not found');
+    }
+
+    if (bookshelf.userId !== userId) {
+      throw new UnauthorizedException(
+        'You are not allowed to delete this bookshelf',
+      );
+    }
+
+    await this.prisma.forkedshelf.deleteMany({
+      where: {
+        bookshelfId: bookshelfId,
+      },
+    });
+
+    await this.prisma.bookshelf.delete({
+      where: {
+        id: bookshelfId,
+      },
+    });
+
+    return { bookshelfId };
+  }
+
+  async forkBookshelf(body: { bookshelfId: string }, userId: string) {
+    const { bookshelfId } = body;
+
+    const bookshelf = await this.prisma.bookshelf.findFirst({
+      where: {
+        AND: [{ id: bookshelfId }, { visible: 'PUBLIC' }],
+      },
+      include: {
+        owner: true,
+      },
+    });
+
+    // * Chekc if bookshelf exist
+    if (!bookshelf) {
+      throw new NotFoundException('Bookshelf not found');
+    }
+
+    // * Check if user is not the owner of the bookshelf
+    if (bookshelf.owner.id === userId) {
+      throw new UnauthorizedException('You are the owner of this bookshelf');
+    }
+
+    // * Check if bookshlef is public
+    if (bookshelf.visible === 'PRIVATE') {
+      throw new ForbiddenException('This bookshelf is private');
+    }
+
+    const isForked = await this.prisma.forkedshelf.findFirst({
+      where: {
+        AND: [{ bookshelfId: bookshelfId }, { readerId: userId }],
+      },
+    });
+
+    // * Check if bookshelf is already forked
+    if (isForked) {
+      throw new ForbiddenException('This bookshelf is already forked');
+    }
+
+    // * Create new bookshelf
+    const newBookshelf = await this.prisma.forkedshelf.create({
+      data: {
+        bookshelf: {
+          connect: {
+            id: bookshelfId,
+          },
+        },
+        reader: {
+          connect: {
+            id: userId,
+          },
+        },
+      },
+      select: {
+        id: true,
+        bookshelfId: true,
+        bookshelf: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            visible: true,
+            createdAt: true,
+
+            books: {
+              select: {
+                book: true,
+              },
+            },
+            owner: true,
+          },
+        },
+      },
+    });
+
+    return newBookshelf;
+  }
+
+  async findUserForks(userId: string) {
+    return await this.prisma.forkedshelf.findMany({
+      where: {
+        AND: [{ readerId: userId, bookshelf: { visible: 'PUBLIC' } }],
+      },
+      include: {
+        bookshelf: {
+          include: {
+            books: {
+              include: {
+                book: true,
+              },
+            },
+            owner: true,
+          },
+        },
+        reader: true,
+      },
+    });
+  }
+
+  async getUserForkDetail(
+    forkedshelfId: string,
+    userId: string,
+  ): Promise<Forkedshelf> {
+    const forkshelf = await this.prisma.forkedshelf.findFirst({
+      where: {
+        AND: [
+          {
+            id: forkedshelfId,
+            bookshelf: { visible: 'PUBLIC' },
+            readerId: userId,
+          },
+        ],
+      },
+      include: {
+        bookshelf: {
+          include: {
+            books: {
+              include: {
+                book: true,
+              },
+            },
+            owner: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                profileImgUrl: true,
+                _count: {
+                  select: {
+                    bookshelves: true,
+                    forkedshelves: true,
+                  },
+                },
+              },
+            },
+            userForks: {
+              select: {
+                reader: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    profileImgUrl: true,
+                    _count: {
+                      select: {
+                        bookshelves: true,
+                        forkedshelves: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            _count: {
+              select: {
+                userForks: true,
+                books: true,
+              },
+            },
+          },
+        },
+        reader: true,
+      },
+    });
+
+    if (!forkshelf) {
+      throw new NotFoundException('Forkedshelf not found or it is private');
+    }
+
+    if (forkshelf.reader.id !== userId) {
+      throw new UnauthorizedException(
+        'You are not allowed to access this fork',
+      );
+    }
+
+    if (forkshelf.bookshelf.visible === 'PRIVATE') {
+      throw new UnauthorizedException('This bookshelf is private');
+    }
+
+    return forkshelf;
+  }
+
+  async deleteUserFork(forkedshelfId: string, userId: string) {
+    const forkshelf = await this.prisma.forkedshelf.findUnique({
+      where: {
+        id: forkedshelfId,
+      },
+    });
+    // * Check if forkshelf exist
+    if (!forkshelf) {
+      throw new NotFoundException('Forkshelf not found');
+    }
+
+    // * Check if user is the owner of the forkshelf
+    if (forkshelf.readerId !== userId) {
+      throw new UnauthorizedException(
+        'You are not allowed to delete this forkshelf',
+      );
+    }
+
+    const deletedForkshelf = await this.prisma.forkedshelf.delete({
+      where: {
+        id: forkedshelfId,
+      },
+    });
+
+    return deletedForkshelf.id;
+  }
+}
+
+
+===== src/app.controller.spec.ts =====
+
+import { Test, TestingModule } from '@nestjs/testing';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+
+describe('AppController', () => {
+  let appController: AppController;
+
+  beforeEach(async () => {
+    const app: TestingModule = await Test.createTestingModule({
+      controllers: [AppController],
+      providers: [AppService],
+    }).compile();
+
+    appController = app.get<AppController>(AppController);
+  });
+
+  describe('root', () => {
+    it('should return "Hello World!"', () => {
+      expect(appController.getHello()).toBe('Hello World!');
+    });
+  });
+});
+
+
+===== src/app.controller.ts =====
+
+import { Controller, Get } from '@nestjs/common';
+import { AppService } from './app.service';
+
+@Controller()
+export class AppController {
+  constructor(private readonly appService: AppService) {}
+
+  @Get()
+  getHello() {
+    return this.appService.getHello();
+  }
+}
+
+
+===== src/app.module.ts =====
+
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { PassportModule } from '@nestjs/passport';
+import { AuthModule } from './api/auth/auth.module';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { PrismaModule } from './prisma/prisma.module';
+import { BooksModule } from './api/books/books.module';
+import { UsersModule } from './api/users/users.module';
+import { BookshelvesModule } from './api/bookshelves/bookshelves.module';
+import { MlModule } from './api/ml/ml.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot(),
+    PassportModule.register({ session: true }),
+    AuthModule,
+    PrismaModule,
+    BooksModule,
+    UsersModule,
+    BookshelvesModule,
+    MlModule,
+  ],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule {}
+
+
+===== src/app.service.ts =====
+
+import { Injectable } from '@nestjs/common';
+
+@Injectable()
+export class AppService {
+  getHello(): string {
+    return 'Hello World!';
+  }
+}
+
+
+===== src/common/lib/validator.ts =====
+
+export const isValidBase64Image = (value: string): boolean => {
+  const pattern = /^data:image\/[a-z]+;base64,/i;
+  return pattern.test(value);
+};
+
+
+===== src/common/type.ts =====
+
+export type Meta = {
+  total: number;
+  currentPage: number;
+  take: number;
+  totalPages: number;
+};
+
+export enum Expression {
+  ANGRY = 'angry',
+  DISGUST = 'disgust',
+  FEAR = 'fear',
+  HAPPY = 'happy',
+  SAD = 'sad',
+  SURPRISE = 'surprise',
+  NEUTRAL = 'neutral',
+}
+
+export type BookReview = {
+  user: string;
+  text: string;
+  rating: string;
+  positivity: number;
+  negativity: number;
+  neutrality: number;
+  compound: number;
+  label: 'POSITIVE' | 'NEGATIVE';
+};
+
+export type EmotionResponse = { data: { emotion: string } };
+export type RecommendedResponse = { data: { books: string[] } };
+
+
+===== src/exceptions/ml.exception.ts =====
+
+import { HttpException, HttpStatus } from '@nestjs/common';
+
+export class MLException extends HttpException {
+  constructor(message: string) {
+    super(message, HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+}
+
+
+===== src/main.ts =====
+
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import * as morgan from 'morgan';
+import * as session from 'express-session';
+import * as passport from 'passport';
+
+import { AppModule } from './app.module';
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const PORT = process.env.PORT || 5001;
+
+  app.setGlobalPrefix('api');
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+    }),
+  );
+
+  app.enableCors({
+    origin: [
+      'http://localhost:3000',
+      'http://localhost:5173',
+      'https://bookshelf-client.onrender.com',
+      'https://bookshelf-client-develop.onrender.com',
+      'https://tasarim.430am.dev',
+      'https://tasarim-test.430am.dev',
+    ],
+    credentials: true,
+  });
+
+  app.use(morgan('dev'));
+
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET,
+      saveUninitialized: false,
+      resave: false,
+      cookie: {
+        maxAge: 1000 * 60 * 60 * 24,
+      },
+    }),
+  );
+
+  app.use(passport.initialize());
+
+  app.use(passport.session());
+
+  await app.listen(PORT, () => {
+    // eslint-disable-next-line no-console
+    console.log(`Server running on port ${PORT} 🚀`);
+  });
+}
+bootstrap();
+
+
+===== src/prisma/prisma.module.ts =====
+
+import { Global, Module } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
+
+@Global()
+@Module({
+  providers: [PrismaService],
+  exports: [PrismaService],
+})
+export class PrismaModule {}
+
+
+===== src/prisma/prisma.service.ts =====
+
+import { Injectable } from '@nestjs/common';
+import { PrismaClient } from '@prisma/client';
+
+@Injectable()
+export class PrismaService extends PrismaClient {
+  constructor() {
+    super({
+      datasources: {
+        db: {
+          url: process.env.DATABASE_URL,
+        },
+      },
+    });
+  }
+}
+
+
+===== test/app.e2e-spec.ts =====
+
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../src/app.module';
+
+describe('App e2e', () => {
+  let app: INestApplication;
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+      }),
+    );
+
+    await app.init();
+  });
+
+  afterAll(() => {
+    app.close();
+  });
+
+  it.todo('should pass');
+});
+
+
+===== test/jest-e2e.json =====
+
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": ".",
+  "testEnvironment": "node",
+  "testRegex": ".e2e-spec.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  }
+}
+
+
+===== tsconfig.build.json =====
+
+{
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "test", "dist", "**/*spec.ts"]
+}
+
+
+===== tsconfig.json =====
+
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "es2017",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "forceConsistentCasingInFileNames": false,
+    "noFallthroughCasesInSwitch": false,
+    "lib": ["es5", "es6", "dom", "dom.iterable"]
+  }
+}

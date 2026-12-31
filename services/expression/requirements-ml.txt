@@ -1,0 +1,4 @@
+# Optional TensorFlow runtime for facial expression inference.
+# Installed best-effort by setup.sh / setup.ps1; if unavailable on a platform,
+# the expression service still starts cleanly and reports the model as unavailable.
+tensorflow==2.15.0

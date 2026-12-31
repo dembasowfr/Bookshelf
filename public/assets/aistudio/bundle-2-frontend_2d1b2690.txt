@@ -1,0 +1,5565 @@
+# BookShelf frontend (React + Vite)
+
+This file contains the full source of the BookShelf frontend (React + Vite). Each section starts with the file path.
+
+
+
+===== .env.example =====
+
+VITE_GOOGLE_CLIENT_ID=google_client_id
+VITE_API_BASE_URL=http://localhost:8000
+
+===== .eslintignore =====
+
+node_modules
+package.lock.json
+build
+
+===== .eslintrc.cjs =====
+
+module.exports = {
+  env: { browser: true, es2020: true },
+  extends: [
+    'eslint:recommended',
+    'plugin:@typescript-eslint/recommended',
+    'plugin:react-hooks/recommended',
+  ],
+  parser: '@typescript-eslint/parser',
+  parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+  plugins: ['react-refresh'],
+  rules: {
+    'react-refresh/only-export-components': 'warn',
+  },
+}
+
+
+===== .gitignore =====
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+dump
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+.env*
+!.env.example
+
+
+
+===== .husky/pre-commit =====
+
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+npm run format && npm run lint
+
+
+===== .husky/pre-push =====
+
+#!/usr/bin/env sh
+
+BRANCH=`git rev-parse --abbrev-ref HEAD`
+PROTECTED_BRANCHES="^(main|staging)"
+
+echo -e "\n🚀 Pushing to remote $BRANCH branch..."
+
+if [[ "$BRANCH" =~ $PROTECTED_BRANCHES ]]
+then
+  echo -e "\n🚫 Cannot push to remote $BRANCH branch, please create your own branch and use PR." && exit 1
+fi
+
+exit 0
+
+===== .prettierignore =====
+
+node_modules
+package.lock.json
+build
+
+===== .prettierrc =====
+
+{
+  "singleQuote": true,
+  "tabWidth": 2,
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "jsxSingleQuote": false,
+  "semi": true
+}
+
+
+===== index.html =====
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/ohara.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ohara: Bookshelf</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+
+===== package.json =====
+
+{
+  "name": "temp",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "format": "prettier --write \"src/**/*.ts\" \"src/**/*.tsx\"",
+    "lint": "eslint \"src/**/*.ts\" \"src/**/*.tsx\" --max-warnings=0",
+    "lint:fix": "eslint --fix \"src/**/*.ts\" \"src/**/*.tsx\"",
+    "dev": "vite --host",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "prepare": "husky install"
+  },
+  "dependencies": {
+    "@chakra-ui/icons": "^2.0.18",
+    "@chakra-ui/react": "^2.6.0",
+    "@emotion/react": "^11.10.6",
+    "@emotion/styled": "^11.10.6",
+    "@react-oauth/google": "^0.10.0",
+    "axios": "^1.3.6",
+    "chakra-react-select": "^4.6.0",
+    "formik": "^2.2.9",
+    "framer-motion": "^10.12.4",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-icons": "^4.8.0",
+    "react-router-dom": "^6.10.0",
+    "react-webcam": "^7.0.1",
+    "yup": "^1.1.1",
+    "zustand": "^4.3.7"
+  },
+  "devDependencies": {
+    "@types/react": "^18.0.28",
+    "@types/react-dom": "^18.0.11",
+    "@typescript-eslint/eslint-plugin": "^5.57.1",
+    "@typescript-eslint/parser": "^5.57.1",
+    "@vitejs/plugin-react": "^4.0.0-beta.0",
+    "eslint": "^8.38.0",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "eslint-plugin-react-refresh": "^0.3.4",
+    "husky": "^8.0.3",
+    "prettier": "^2.8.8",
+    "typescript": "^5.0.2",
+    "vite": "^4.3.0"
+  },
+  "husky": {
+    "hooks": {
+      "pre-commit": "./.husky/pre-commit",
+      "pre-push": "./.husky/pre-push $HUSKY_GIT_STDIN"
+    }
+  }
+}
+
+
+===== src/App.tsx =====
+
+import { useEffect } from 'react';
+import { RouterProvider } from 'react-router-dom';
+import router from './routes/router';
+import { useAuthStore } from './flux/store';
+import * as API from './api';
+import { useDisclosure } from '@chakra-ui/react';
+import Loading from './components/Preloader/Loading';
+function App() {
+  const { setIsAuthenticated } = useAuthStore();
+  const { isOpen, onOpen, onClose } = useDisclosure();
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      onOpen;
+      try {
+        const { data } = await API.authAPI.fetchUser();
+
+        if (data) setIsAuthenticated(true);
+        else setIsAuthenticated(false);
+      } catch (error) {
+        setIsAuthenticated(false);
+      } finally {
+        onClose();
+      }
+    };
+
+    fetchUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (isOpen) return <Loading />;
+  return <RouterProvider router={router} />;
+}
+
+export default App;
+
+
+===== src/api/auth.api.ts =====
+
+import { API } from '.';
+
+const PATH = '/auth';
+
+export const authAPI = {
+  login: async () => {
+    return await API.post(`${PATH}/login`);
+  },
+  fetchUser: async () => {
+    return await API.get(`${PATH}/user`);
+  },
+};
+
+
+===== src/api/book.api.ts =====
+
+import { AxiosResponse } from 'axios';
+import { API } from '.';
+import { IBook, IBookReview, IMeta } from 'src/shared/interfaces';
+
+const PATH = '/books';
+
+export const bookAPI = {
+  findBooks: async (queryString: string) => {
+    const res: AxiosResponse<{ data: IBook[]; meta: IMeta }> = await API.get(
+      `${PATH}?${queryString}`
+    );
+    return res;
+  },
+  findBookById: async (bookId: string) => {
+    const res: AxiosResponse<IBook> = await API.get(`${PATH}/${bookId}`);
+    return res;
+  },
+  getRecommendation: async (isbn?: string | null, count = 10) => {
+    const params = new URLSearchParams();
+
+    params.append('count', count.toString());
+
+    if (isbn) {
+      params.append('isbn', isbn);
+    }
+
+    const queryString = params.toString();
+
+    const res: AxiosResponse<IBook[]> = await API.get(
+      `${PATH}/recommended?${queryString}`
+    );
+    return res;
+  },
+  getBooksByExpression: async (body: {
+    imageString64: string;
+    take: number;
+  }) => {
+    const res: AxiosResponse<{
+      books: IBook[];
+      expression: string;
+      genres: string[];
+    }> = await API.post(`${PATH}/by-expression`, body);
+    return res;
+  },
+  getBookReviews: async (bookId: string) => {
+    const res: AxiosResponse<{ reviews: IBookReview[]; rating: number }> =
+      await API.get(`${PATH}/${bookId}/reviews`);
+    return res;
+  },
+};
+
+
+===== src/api/bookshelf.api.ts =====
+
+import { AxiosResponse } from 'axios';
+import { API } from '.';
+import { IBookshelf, IMeta } from 'src/shared/interfaces';
+
+const PATH = '/bookshelves';
+
+export const bookshelfAPI = {
+  findMany: async (queryString?: string) => {
+    const res: AxiosResponse<{ data: IBookshelf[]; meta: IMeta }> =
+      await API.get(`${PATH}?${queryString}`);
+    return res;
+  },
+  findOne: async (id: string) => {
+    const res: AxiosResponse<IBookshelf> = await API.get(`${PATH}/${id}`);
+    return res;
+  },
+  getRecommendation: async (isbn?: string | null, count = 10) => {
+    const params = new URLSearchParams();
+
+    params.append('count', count.toString());
+
+    if (isbn) {
+      params.append('isbn', isbn);
+    }
+
+    const queryString = params.toString();
+
+    const res: AxiosResponse<IBookshelf[]> = await API.get(
+      `${PATH}/recommended?${queryString}`
+    );
+    return res;
+  },
+  getPopular: async (queryString?: string) => {
+    const res: AxiosResponse<IBookshelf[]> = await API.get(
+      `${PATH}/popular?${queryString}`
+    );
+    return res;
+  },
+};
+
+
+===== src/api/index.ts =====
+
+import axios from 'axios';
+
+export const API = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL + '/api',
+  timeout: 1000 * 60,
+});
+
+API.interceptors.request.use((req) => {
+  req.headers['authorization'] = `Bearer ${
+    localStorage.getItem('access_token') || ''
+  }`;
+
+  return req;
+});
+
+export { authAPI } from './auth.api';
+export { userAPI } from './user.api';
+export { bookAPI } from './book.api';
+export { bookshelfAPI } from './bookshelf.api';
+
+
+===== src/api/user.api.ts =====
+
+import { AxiosResponse } from 'axios';
+import { API } from '.';
+import {
+  IBookshelf,
+  ICreateBookshelf,
+  IUpdateBookshelf,
+  IUser,
+  IUserForkshelf,
+  IUserProfile,
+} from 'src/shared/interfaces';
+
+const PATH = '/users';
+
+export const userAPI = {
+  getMe: async () => {
+    const res: AxiosResponse<IUser> = await API.get(`${PATH}/me`);
+    return res;
+  },
+
+  findUsers: async (query: string) => {
+    const res: AxiosResponse<IUser[]> = await API.get(`${PATH}?${query}`);
+    return res;
+  },
+
+  getUserById: async (userId: string) => {
+    const res: AxiosResponse<IUserProfile> = await API.get(`${PATH}/${userId}`);
+    return res;
+  },
+
+  getUserBookshelf: async (bookshelfId: string) => {
+    const res: AxiosResponse<IBookshelf> = await API.get(
+      `${PATH}/bookshelves/${bookshelfId}`
+    );
+    return res;
+  },
+
+  getPopularUser: async () => {
+    const res: AxiosResponse<IUserProfile[]> = await API.get(`${PATH}/popular`);
+    return res;
+  },
+
+  createBookshelf: async (bookshelf: ICreateBookshelf) => {
+    const res: AxiosResponse<IBookshelf> = await API.post(
+      `${PATH}/bookshelves`,
+      bookshelf
+    );
+    return res;
+  },
+
+  updateUserBookshelf: async (
+    bookshelfId: string,
+    bookshelf: IUpdateBookshelf
+  ) => {
+    const res: AxiosResponse<IBookshelf> = await API.patch(
+      `${PATH}/bookshelves/${bookshelfId}`,
+      bookshelf
+    );
+    return res;
+  },
+  removeUserBookshelfBook: async (bookshelfId: string, bookId: string) => {
+    const res: AxiosResponse<{ bookshelfId: string; bookId: string }> =
+      await API.delete(`${PATH}/bookshelves/${bookshelfId}/books/${bookId}`);
+    return res;
+  },
+  deleteUserBookshelf: async (bookshelfId: string) => {
+    const res: AxiosResponse<{ bookshelfId: string }> = await API.delete(
+      `${PATH}/bookshelves/${bookshelfId}`
+    );
+    return res;
+  },
+
+  getUserForkshelf: async (forkshelfId: string) => {
+    const res: AxiosResponse<IUserForkshelf> = await API.get(
+      `${PATH}/forkshelves/${forkshelfId}`
+    );
+    return res;
+  },
+
+  forkBookshelf: async (bookshelfId: string) => {
+    const res: AxiosResponse<IUserForkshelf> = await API.post(
+      `${PATH}/forkshelves`,
+      { bookshelfId }
+    );
+    return res;
+  },
+
+  deleteForkshelf: async (forkshelfId: string) => {
+    const res: AxiosResponse<string> = await API.delete(
+      `${PATH}/forkshelves/${forkshelfId}`
+    );
+    return res;
+  },
+};
+
+
+===== src/components/Avatar/ProfileAvatar.tsx =====
+
+import { Avatar, AvatarProps, Box, Flex, Text } from '@chakra-ui/react';
+import React from 'react';
+import { EMOTION_COLOR, EMOTION_LABELS } from 'src/shared/constants';
+import { Expression } from 'src/shared/interfaces';
+
+interface ProfileAvatarProps extends AvatarProps {
+  name: string;
+  src?: string;
+  expression?: Expression;
+}
+
+const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
+  name,
+  src,
+  expression,
+  ...rest
+}) => {
+  return (
+    <Box position="relative">
+      <Avatar
+        name={name}
+        src={src}
+        borderWidth="4px"
+        borderStyle="solid"
+        borderColor={EMOTION_COLOR[expression ?? 'neutral']}
+        {...rest}
+      />
+      <Flex
+        position="absolute"
+        bottom="0"
+        right="0"
+        bg={EMOTION_COLOR[expression ?? 'neutral']}
+        borderRadius="full"
+        w="1.5rem"
+        h="1.5rem"
+        justifyContent="center"
+        alignItems="center"
+      >
+        <Text as="small">{EMOTION_LABELS[expression ?? 'neutral']}</Text>
+      </Flex>
+    </Box>
+  );
+};
+
+export default ProfileAvatar;
+
+
+===== src/components/Button/ForkButton.tsx =====
+
+import { Button, Flex, Text, useDisclosure } from '@chakra-ui/react';
+import { VscRepoForked } from 'react-icons/vsc';
+import { MdCancel } from 'react-icons/md';
+import { useAuthStore, useUserStore } from 'src/flux/store';
+import { IBookshelf } from 'src/shared/interfaces';
+import * as API from 'src/api';
+
+export default function ForkButton({ bookshelf }: { bookshelf: IBookshelf }) {
+  const { isAuthenticated } = useAuthStore();
+  const { user, onUserForkshelf, deleteUserForkshelf } = useUserStore();
+
+  const { isOpen, onOpen, onClose } = useDisclosure();
+
+  const handleFork = async () => {
+    onOpen();
+    try {
+      const { data } = await API.userAPI.forkBookshelf(bookshelf.id);
+      onUserForkshelf(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      onClose();
+    }
+  };
+  const handleUnfork = async () => {
+    onOpen();
+    try {
+      const forkshelfId = user.forkedshelves?.find(
+        (x) => x.bookshelfId === bookshelf.id
+      )?.id;
+
+      if (!forkshelfId) return;
+
+      const { data } = await API.userAPI.deleteForkshelf(forkshelfId);
+
+      deleteUserForkshelf(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      onClose();
+    }
+  };
+
+  const isForked =
+    user?.forkedshelves?.some((item) => item.bookshelfId === bookshelf?.id) ||
+    false;
+
+  return (
+    <Button
+      isLoading={isOpen}
+      colorScheme={isForked ? 'red' : 'facebook'}
+      variant={isForked ? 'outline' : 'solid'}
+      display={
+        isAuthenticated && user.id !== bookshelf.owner?.id ? 'block' : 'none'
+      }
+      onClick={isForked ? handleUnfork : handleFork}
+    >
+      <Flex align="center">
+        {isForked ? <MdCancel /> : <VscRepoForked />}
+        <Text ml={2}>{isForked ? 'Unfork' : 'Fork'}</Text>
+      </Flex>
+    </Button>
+  );
+}
+
+
+===== src/components/Card/BookCard.tsx =====
+
+import {
+  Box,
+  Card,
+  CardBody,
+  CardFooter,
+  Image,
+  Link,
+  Tag,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
+import { Link as ReachLink } from 'react-router-dom';
+import { PAGE_PATH } from 'src/shared/constants';
+import { IBook } from 'src/shared/interfaces';
+
+type Props = {
+  book: IBook;
+};
+
+export default function BookCard(props: Props) {
+  const { id, title, image_url_l, genres, author } = props.book;
+  return (
+    <Link as={ReachLink} to={PAGE_PATH.BOOK(id)}>
+      <Card
+        w="100%"
+        h="100%"
+        transition={'all 0.2s ease-in-out'}
+        _hover={{
+          cursor: 'pointer',
+          bg: 'blackAlpha.300',
+        }}
+      >
+        <CardBody>
+          <VStack gap="4">
+            <Text as="h5" textAlign="center" height="4rem">
+              {`${title?.slice(0, 50)} ${title?.length > 50 ? '...' : ''}`}
+            </Text>
+            <Image
+              w="100%"
+              h="12rem"
+              src={image_url_l}
+              alt={title}
+              borderRadius={4}
+              objectFit={'contain'}
+            />
+            <Text as="p" textAlign="center">
+              {author}
+            </Text>
+          </VStack>
+        </CardBody>
+        <CardFooter height="8rem">
+          <Box alignSelf={'start'}>
+            {genres?.slice(0, 5)?.map((g, i) => (
+              <Tag
+                key={`${id}-tag-${i}`}
+                size="sm"
+                mr={2}
+                mt={2}
+                colorScheme="teal"
+              >
+                {g}
+              </Tag>
+            ))}
+            {genres?.length > 5 ? (
+              <Tag size="sm" mr={2} mt={2} colorScheme="teal">
+                + {genres.length - 5}
+              </Tag>
+            ) : null}
+          </Box>
+        </CardFooter>
+      </Card>
+    </Link>
+  );
+}
+
+
+===== src/components/Card/BookshelfCard.tsx =====
+
+import {
+  Button,
+  Card,
+  CardBody,
+  CardFooter,
+  Image,
+  Link,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
+import { useNavigate } from 'react-router-dom';
+import { dateParser } from 'src/shared/utils/parser';
+import logo from 'src/shared/assets/images/ohara.png';
+import { useAuthStore, useUserStore } from 'src/flux/store';
+import { IBookshelf } from 'src/shared/interfaces';
+import { Link as ReachLink } from 'react-router-dom';
+import { PAGE_PATH } from 'src/shared/constants';
+
+import ForkButton from '../Button/ForkButton';
+interface IProps {
+  bookshelf: IBookshelf;
+}
+
+const BookshelfCard = (props: IProps) => {
+  const { bookshelf } = props;
+  const { user } = useUserStore();
+  const { isAuthenticated } = useAuthStore();
+
+  const navigate = useNavigate();
+
+  const isOwner = bookshelf.userId === user.id;
+
+  return (
+    <Card
+      w="100%"
+      h="100%"
+      transition={'all 0.2s ease-in-out'}
+      _hover={{
+        cursor: 'pointer',
+        bg: 'blackAlpha.300',
+      }}
+    >
+      <Link
+        as={ReachLink}
+        to={
+          isOwner
+            ? PAGE_PATH.USER_BOOKSHELF(bookshelf.id)
+            : PAGE_PATH.BOOKSHELF(bookshelf.id)
+        }
+      >
+        <CardBody>
+          <VStack mb="6">
+            <Text textAlign="center" as="h5" h="4rem">
+              {`${bookshelf.name.slice(0, 50)}${
+                bookshelf.name.length > 50 ? '...' : ''
+              }`}
+            </Text>
+
+            <Image
+              w="75%"
+              // h={['18rem']}
+              mb="4"
+              src={logo}
+              alt="bookshelf banner"
+              objectFit={'cover'}
+              borderRadius={4}
+            />
+          </VStack>
+
+          <VStack mb="4" alignItems={'start'}>
+            <Text>
+              Owner: {bookshelf.owner.firstName} {bookshelf.owner.lastName}
+            </Text>
+            <Text>Books: {bookshelf._count?.books}</Text>
+            <Text>Total Fork: {bookshelf._count?.userForks}</Text>
+            <Text>{dateParser(bookshelf.createdAt)}</Text>
+          </VStack>
+        </CardBody>
+      </Link>
+      <CardFooter>
+        {isAuthenticated ? (
+          isOwner ? (
+            <Button
+              variant="outline"
+              colorScheme="facebook"
+              onClick={() => navigate(PAGE_PATH.USER_BOOKSHELF(bookshelf.id))}
+            >
+              Edit
+            </Button>
+          ) : (
+            <ForkButton bookshelf={bookshelf} />
+          )
+        ) : (
+          <Button
+            variant="solid"
+            colorScheme="blue"
+            onClick={() => navigate(PAGE_PATH.BOOKSHELF(bookshelf.id))}
+          >
+            Detail
+          </Button>
+        )}
+      </CardFooter>
+    </Card>
+  );
+};
+
+export default BookshelfCard;
+
+
+===== src/components/Card/UserCard.tsx =====
+
+import { Card, CardBody, Link, Flex, Text, VStack } from '@chakra-ui/react';
+import { Link as ReachLink } from 'react-router-dom';
+import { PAGE_PATH } from 'src/shared/constants';
+import ProfileAvatar from '../Avatar/ProfileAvatar';
+import { IUserProfile } from 'src/shared/interfaces';
+
+type Props = {
+  user: IUserProfile;
+};
+
+export default function BookCard(props: Props) {
+  const { id, firstName, lastName, profileImgUrl, _count, expression } =
+    props.user;
+
+  return (
+    <Link as={ReachLink} to={PAGE_PATH.USER(id)}>
+      <Card
+        w="100%"
+        h="100%"
+        transition={'all 0.2s ease-in-out'}
+        _hover={{
+          cursor: 'pointer',
+          bg: 'blackAlpha.300',
+        }}
+      >
+        <CardBody>
+          <VStack gap="4">
+            <Text as="h5" textAlign="center" height="2rem">
+              {firstName} {lastName}
+            </Text>
+
+            <ProfileAvatar
+              size="xl"
+              name={`${firstName} ${lastName}`}
+              src={profileImgUrl}
+              expression={expression}
+            />
+
+            <Flex w="100%" justifyContent="space-around">
+              <Text>{_count.forkedshelves} forks</Text>
+              <Text>{_count.bookshelves} bookshelves</Text>
+            </Flex>
+          </VStack>
+        </CardBody>
+      </Card>
+    </Link>
+  );
+}
+
+
+===== src/components/Error/Error.tsx =====
+
+import { Box, Flex, Image, Link, Text } from '@chakra-ui/react';
+import { Link as ReachLink } from 'react-router-dom';
+import popcorn from 'src/shared/assets/gif/working-chicken.gif';
+import { PAGE_PATH } from 'src/shared/constants';
+
+export default function Error() {
+  return (
+    <Box
+      position="absolute"
+      top={0}
+      left={0}
+      bottom={0}
+      right={0}
+      width="100vw"
+      height="100vh"
+      background="rgba(0,0,0,0.75)"
+      zIndex="modal"
+    >
+      <Flex
+        width="100%"
+        height="100%"
+        px={10}
+        alignItems="center"
+        justifyContent="center"
+        flexDirection="column"
+        gap={6}
+      >
+        <Image
+          w="300px"
+          h="300px"
+          maxW="100%"
+          maxH="100%"
+          objectFit="cover"
+          objectPosition="center"
+          src={popcorn}
+          alt="loading"
+        />
+        <Text mt={6} textAlign="center" as="h5">
+          Some Error Acquired~! We are trying to fix it. Please refresh the page
+          or return to{' '}
+          <Link
+            color="teal"
+            textDecor="underline"
+            as={ReachLink}
+            to={PAGE_PATH.MAIN}
+          >
+            {' '}
+            home page
+          </Link>
+        </Text>
+      </Flex>
+    </Box>
+  );
+}
+
+
+===== src/components/Form/FormikContainer.tsx =====
+
+import { Button, VStack } from '@chakra-ui/react';
+import { Form, Formik } from 'formik';
+import * as Yup from 'yup';
+
+interface IProps<T> {
+  children: JSX.Element[];
+  initialValues: T;
+  validationSchema: Yup.Schema<T>;
+  submitHandler: (payload: T) => void;
+}
+
+export default function FormikContainer<T extends object>(props: IProps<T>) {
+  const { children, initialValues, validationSchema, submitHandler } = props;
+
+  return (
+    <Formik
+      initialValues={initialValues}
+      validationSchema={validationSchema}
+      onSubmit={(values: T, actions) => {
+        console.log('values');
+        submitHandler(values);
+        actions.setSubmitting(false);
+        actions.resetForm();
+      }}
+    >
+      {(formikProps) => (
+        <Form>
+          <VStack gap={6}>
+            {children}
+            <Button
+              mt={4}
+              colorScheme="teal"
+              isLoading={formikProps.isSubmitting}
+              type="submit"
+            >
+              Submit
+            </Button>
+          </VStack>
+        </Form>
+      )}
+    </Formik>
+  );
+}
+
+
+===== src/components/Form/FormikInput.tsx =====
+
+import {
+  FormControl,
+  FormErrorMessage,
+  FormLabel,
+  Input,
+} from '@chakra-ui/react';
+import { Field, FieldProps } from 'formik';
+import { HTMLInputTypeAttribute } from 'react';
+
+interface IProps {
+  name: string;
+  label: string;
+  type?: HTMLInputTypeAttribute;
+}
+
+function FormikInput(props: IProps) {
+  const { name, label, type = 'text' } = props;
+  return (
+    <Field name={name}>
+      {({ field, form }: FieldProps) => (
+        <FormControl isInvalid={form.touched[name] && !!form.errors[name]}>
+          <FormLabel htmlFor={name}>{label}</FormLabel>
+          <Input {...field} id={name} type={type} placeholder={name} />
+          {form.errors[name] &&
+            form.touched[name] &&
+            typeof form.errors[name] === 'string' && (
+              <FormErrorMessage>{form.errors[name] as string}</FormErrorMessage>
+            )}
+        </FormControl>
+      )}
+    </Field>
+  );
+}
+
+export default FormikInput;
+
+
+===== src/components/Form/FormikRadio.tsx =====
+
+import {
+  FormControl,
+  FormErrorMessage,
+  FormLabel,
+  HStack,
+  Radio,
+  RadioGroup,
+} from '@chakra-ui/react';
+import { Field, FieldProps } from 'formik';
+
+interface IProps {
+  name: string;
+  label: string;
+  defaultValue?: string;
+  values: string[];
+  options: string[];
+}
+
+function FormikRadio(props: IProps) {
+  const { name, label, values, options } = props;
+  return (
+    <Field name={name}>
+      {({ field, form }: FieldProps) => (
+        <FormControl
+          id={name}
+          isInvalid={!!form.errors[name] && !!form.touched[name]}
+        >
+          <FormLabel htmlFor={name}>{label}</FormLabel>
+          <RadioGroup {...field} id={name} {...props}>
+            <HStack spacing={6}>
+              {values.map((value, i) => (
+                <Radio {...field} value={value} key={i}>
+                  {options[i]}
+                </Radio>
+              ))}
+            </HStack>
+          </RadioGroup>
+          {form.errors[name] &&
+            form.touched[name] &&
+            typeof form.errors[name] === 'string' && (
+              <FormErrorMessage>{form.errors[name] as string}</FormErrorMessage>
+            )}
+        </FormControl>
+      )}
+    </Field>
+  );
+}
+
+export default FormikRadio;
+
+
+===== src/components/Form/FormikTextArea.tsx =====
+
+import {
+  FormControl,
+  FormErrorMessage,
+  FormLabel,
+  Textarea,
+} from '@chakra-ui/react';
+import { Field, FieldProps } from 'formik';
+
+interface FormikTextAreaProps {
+  name: string;
+  label: string;
+}
+
+const FormikTextArea = ({ name, label }: FormikTextAreaProps) => {
+  return (
+    <Field name={name}>
+      {({ field, form }: FieldProps) => (
+        <FormControl isInvalid={form.touched[name] && !!form.errors[name]}>
+          <FormLabel htmlFor={name}>{label}</FormLabel>
+          <Textarea {...field} id={name} placeholder={name} />
+          {form.errors[name] &&
+            form.touched[name] &&
+            typeof form.errors[name] === 'string' && (
+              <FormErrorMessage>{form.errors[name] as string}</FormErrorMessage>
+            )}
+        </FormControl>
+      )}
+    </Field>
+  );
+};
+
+export default FormikTextArea;
+
+
+===== src/components/Form/FrormikSelect.tsx =====
+
+import { FormControl, FormErrorMessage, FormLabel } from '@chakra-ui/react';
+import { Select } from 'chakra-react-select';
+import { Field, FieldProps } from 'formik';
+import { IFieldInputProps } from 'src/shared/interfaces';
+
+type Option = {
+  label: string;
+  value: string;
+};
+
+interface IProps extends IFieldInputProps {
+  options: Option[];
+  isMulti?: boolean;
+  defaultValue?: Option | Option[];
+  value?: Option | Option[];
+  onInputChange: (newValue: string) => void;
+  onChange: (newValue: Option | Option[]) => void;
+}
+
+export default function FrormikSelect(props: IProps) {
+  const {
+    name,
+    label,
+    isMulti = false,
+    options,
+    defaultValue,
+    onInputChange,
+    onChange,
+    ...rest
+  } = props;
+
+  return (
+    <Field name={name}>
+      {({ field, form }: FieldProps) => (
+        <FormControl isInvalid={form.touched[name] && !!form.errors[name]}>
+          <FormLabel htmlFor={name}>{label}</FormLabel>
+          <Select
+            {...field}
+            {...rest}
+            id={name}
+            name={name}
+            placeholder={label}
+            options={options}
+            defaultValue={defaultValue}
+            isMulti={isMulti}
+            onInputChange={onInputChange}
+            onChange={(newValue) => {
+              if (isMulti) {
+                form.setFieldValue(
+                  name,
+                  (newValue as Option[]).map((option) => option.value)
+                );
+              } else {
+                form.setFieldValue(name, (newValue as Option).value);
+              }
+
+              onChange(newValue);
+            }}
+            onBlur={() => form.setFieldTouched(name, true)}
+          />
+          {form.errors[name] &&
+            form.touched[name] &&
+            typeof form.errors[name] === 'string' && (
+              <FormErrorMessage>{form.errors[name] as string}</FormErrorMessage>
+            )}
+        </FormControl>
+      )}
+    </Field>
+  );
+}
+
+
+===== src/components/NotFound/NotFound.tsx =====
+
+import React from 'react';
+
+const NotFound = () => {
+  return <div>NotFound</div>;
+};
+
+export default NotFound;
+
+
+===== src/components/Pagination/Pagination.tsx =====
+
+import { Box, Button, Text, useMediaQuery } from '@chakra-ui/react';
+interface IProps {
+  currentPage: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+}
+export default function Pagination({
+  currentPage,
+  totalPages,
+  onPageChange,
+}: IProps) {
+  const handlePageChange = (page: number) => {
+    if (page >= 1 && page <= totalPages) {
+      onPageChange(page);
+    }
+  };
+
+  const [isLargerThan768] = useMediaQuery('(min-width: 768)');
+
+  const renderPageNumbers = () => {
+    const pageNumbers = [];
+    const maxVisiblePages = isLargerThan768 ? 5 : 3; // Maximum number of visible page numbers
+
+    let startPage = 1;
+    let endPage = totalPages;
+
+    if (totalPages <= maxVisiblePages) {
+      startPage = 1;
+      endPage = totalPages;
+    } else if (currentPage <= Math.ceil(maxVisiblePages / 2)) {
+      startPage = 1;
+      endPage = maxVisiblePages;
+    } else if (currentPage >= totalPages - Math.floor(maxVisiblePages / 2)) {
+      startPage = totalPages - maxVisiblePages + 1;
+      endPage = totalPages;
+    } else {
+      startPage = currentPage - Math.floor(maxVisiblePages / 2);
+      endPage = currentPage + Math.ceil(maxVisiblePages / 2) - 1;
+    }
+
+    for (let i = startPage; i <= endPage; i++) {
+      pageNumbers.push(
+        <Button
+          key={i}
+          variant={currentPage === i ? 'solid' : 'outline'}
+          colorScheme={currentPage === i ? 'teal' : 'gray'}
+          onClick={() => handlePageChange(i)}
+          size="sm"
+          mx="1"
+        >
+          {i}
+        </Button>
+      );
+    }
+
+    if (startPage > 2) {
+      pageNumbers.unshift(
+        <Text key="first" mx="1">
+          ...
+        </Text>
+      );
+      pageNumbers.unshift(
+        <Button
+          key={1}
+          variant="outline"
+          colorScheme="gray"
+          onClick={() => handlePageChange(1)}
+          size="sm"
+          mx="1"
+        >
+          1
+        </Button>
+      );
+    } else if (startPage === 2) {
+      pageNumbers.unshift(
+        <Button
+          key={1}
+          variant="outline"
+          colorScheme="gray"
+          onClick={() => handlePageChange(1)}
+          size="sm"
+          mx="1"
+        >
+          1
+        </Button>
+      );
+    }
+
+    if (endPage < totalPages - 1) {
+      pageNumbers.push(
+        <Text key="last" mx="1">
+          ...
+        </Text>
+      );
+      pageNumbers.push(
+        <Button
+          key={totalPages}
+          variant="outline"
+          colorScheme="gray"
+          onClick={() => handlePageChange(totalPages)}
+          size="sm"
+          mx="1"
+        >
+          {totalPages}
+        </Button>
+      );
+    } else if (endPage === totalPages - 1) {
+      pageNumbers.push(
+        <Button
+          key={totalPages}
+          variant="outline"
+          colorScheme="gray"
+          onClick={() => handlePageChange(totalPages)}
+          size="sm"
+          mx="1"
+        >
+          {totalPages}
+        </Button>
+      );
+    }
+
+    return pageNumbers;
+  };
+
+  return (
+    <Box mt="4" display="flex" justifyContent="center">
+      <Button
+        variant="outline"
+        colorScheme="teal"
+        onClick={() => handlePageChange(currentPage - 1)}
+        size="sm"
+        disabled={currentPage === 1}
+      >
+        Previous
+      </Button>
+      {renderPageNumbers()}
+      <Button
+        variant="outline"
+        colorScheme="teal"
+        onClick={() => handlePageChange(currentPage + 1)}
+        size="sm"
+        disabled={currentPage === totalPages}
+      >
+        Next
+      </Button>
+    </Box>
+  );
+}
+
+
+===== src/components/Preloader/Loading.tsx =====
+
+import { Box, Flex, Image, Text } from '@chakra-ui/react';
+import popcorn from 'src/shared/assets/gif/popcorn.gif';
+
+function Loading({ message }: { message?: string }) {
+  return (
+    <Box
+      position="absolute"
+      top={0}
+      left={0}
+      bottom={0}
+      right={0}
+      width="100vw"
+      height="100vh"
+      background="rgba(0,0,0,0.5)"
+      zIndex="modal"
+    >
+      <Flex
+        width="100%"
+        height="100%"
+        alignItems="center"
+        justifyContent="center"
+        flexDirection="column"
+        gap={6}
+      >
+        <Image
+          w="300px"
+          h="300px"
+          maxW="100%"
+          maxH="100%"
+          objectFit="cover"
+          objectPosition="center"
+          src={popcorn}
+          alt="loading"
+        />
+        <Text mt={6} textAlign="center" as="h5">
+          {message || 'Loading...'}
+        </Text>
+      </Flex>
+    </Box>
+  );
+}
+
+export default Loading;
+
+
+===== src/components/Sidebar/Sidebar.tsx =====
+
+import {
+  Accordion,
+  AccordionButton,
+  AccordionIcon,
+  AccordionItem,
+  AccordionPanel,
+  Box,
+  Button,
+  Card,
+  Image,
+  Link,
+  Text,
+  VStack,
+  useDisclosure,
+} from '@chakra-ui/react';
+import { Navigate, Link as ReachLink } from 'react-router-dom';
+import { CredentialResponse, GoogleLogin } from '@react-oauth/google';
+import logo from 'src/shared/assets/images/ohara_l.png';
+import { useUserStore } from 'src/flux/store/user.store';
+import { useAuthStore } from 'src/flux/store';
+import * as API from 'src/api';
+import Loading from '../Preloader/Loading';
+import { PAGE_PATH } from 'src/shared/constants';
+import ProfileAvatar from '../Avatar/ProfileAvatar';
+
+const Sidebar = ({ isOpen }: { isOpen: boolean }) => {
+  const { user, setUser, setInitialUser } = useUserStore();
+  const { isAuthenticated, setIsAuthenticated } = useAuthStore();
+  const {
+    isOpen: isLoading,
+    onOpen: onLoading,
+    onClose: onLoaded,
+  } = useDisclosure();
+
+  const onLoginSuccess = async (credentialResponse: CredentialResponse) => {
+    onLoading();
+    const { credential } = credentialResponse;
+    try {
+      if (!credential) throw new Error('error');
+
+      localStorage.setItem('access_token', credential);
+
+      const { data } = await API.authAPI.login();
+      localStorage.setItem('access_token', data.access_token);
+
+      const { data: user } = await API.userAPI.getMe();
+
+      setUser(user);
+      setIsAuthenticated(true);
+    } catch (error) {
+      localStorage.removeItem('access_token');
+      setInitialUser();
+      setIsAuthenticated(false);
+    } finally {
+      onLoaded();
+    }
+  };
+
+  const onLoginFailed = () => {
+    localStorage.removeItem('access_token');
+    setInitialUser();
+    setIsAuthenticated(false);
+    <Navigate to={PAGE_PATH.MAIN} />;
+  };
+
+  if (isLoading) return <Loading message="loading user..." />;
+
+  return (
+    <VStack
+      h="100vh"
+      p={8}
+      gap={8}
+      display={isOpen ? 'flex' : 'none'}
+      transition={'all ease 0.3s'}
+    >
+      <Link as={ReachLink} to={PAGE_PATH.MAIN}>
+        <Image w="48" src={logo} />
+      </Link>
+
+      {isAuthenticated ? (
+        <>
+          <Link as={ReachLink} to={PAGE_PATH.PROFILE}>
+            <Card
+              p="6"
+              width="100%"
+              alignItems="center"
+              justifyContent="center"
+              bg="blackAlpha.300"
+              transition="all 0.2s ease-in-out"
+              _hover={{
+                bg: 'blackAlpha.500',
+              }}
+            >
+              <ProfileAvatar
+                size="xl"
+                name={`${user.firstName} ${user.lastName}`}
+                src={user.profileImgUrl}
+                expression={user.expression}
+              />
+              <Text
+                mt="4"
+                as="h3"
+                fontSize="lg"
+                fontWeight="bold"
+              >{`${user.firstName} ${user.lastName}`}</Text>
+              <Text
+                fontSize="sm"
+                fontWeight="semibold"
+              >{`${user.totalForks} Fork`}</Text>
+            </Card>
+          </Link>
+          <Box w="100%" flexGrow={1} overflow={'auto'}>
+            <Accordion allowToggle width="100%">
+              <AccordionItem>
+                <h2>
+                  <AccordionButton>
+                    <Box as="span" flex="1" textAlign="left">
+                      Public Bookshelf
+                    </Box>
+                    <AccordionIcon />
+                  </AccordionButton>
+                </h2>
+                <AccordionPanel pb={4}>
+                  {user?.bookshelves?.public ? (
+                    user?.bookshelves?.public?.map((bookshelf) => (
+                      <Text key={bookshelf.id}>
+                        <Link
+                          as={ReachLink}
+                          to={PAGE_PATH.USER_BOOKSHELF(bookshelf.id)}
+                        >
+                          {bookshelf.name}
+                        </Link>
+                      </Text>
+                    ))
+                  ) : (
+                    <Text>Empty</Text>
+                  )}
+                </AccordionPanel>
+              </AccordionItem>
+              <AccordionItem>
+                <h2>
+                  <AccordionButton>
+                    <Box as="span" flex="1" textAlign="left">
+                      Private Bookshelf
+                    </Box>
+                    <AccordionIcon />
+                  </AccordionButton>
+                </h2>
+                <AccordionPanel pb={4}>
+                  {user?.bookshelves?.private ? (
+                    user?.bookshelves?.private?.map((bookshelf) => (
+                      <Text key={bookshelf.id}>
+                        <Link
+                          as={ReachLink}
+                          to={PAGE_PATH.USER_BOOKSHELF(bookshelf.id)}
+                        >
+                          {bookshelf.name}
+                        </Link>
+                      </Text>
+                    ))
+                  ) : (
+                    <Text>Empty</Text>
+                  )}
+                </AccordionPanel>
+              </AccordionItem>
+              <AccordionItem>
+                <h2>
+                  <AccordionButton>
+                    <Box as="span" flex="1" textAlign="left">
+                      Forked Bookshelf
+                    </Box>
+                    <AccordionIcon />
+                  </AccordionButton>
+                </h2>
+                <AccordionPanel pb={4}>
+                  {user?.forkedshelves?.length ? (
+                    user.forkedshelves.map((forkedshelf) => (
+                      <Text
+                        key={forkedshelf.id}
+                        _hover={{
+                          background: 'gray.900',
+                        }}
+                      >
+                        <Link
+                          as={ReachLink}
+                          to={PAGE_PATH.BOOKSHELF(forkedshelf.bookshelfId)}
+                        >
+                          {forkedshelf?.bookshelf?.name}
+                        </Link>
+                      </Text>
+                    ))
+                  ) : (
+                    <Text>Empty</Text>
+                  )}
+                </AccordionPanel>
+              </AccordionItem>
+            </Accordion>
+          </Box>
+          <Button onClick={onLoginFailed} colorScheme="red">
+            logout
+          </Button>
+        </>
+      ) : (
+        <GoogleLogin onSuccess={onLoginSuccess} onError={onLoginFailed} />
+      )}
+    </VStack>
+  );
+};
+
+export default Sidebar;
+
+
+===== src/flux/action/auth.action.ts =====
+
+
+
+===== src/flux/store/auth.store.ts =====
+
+import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
+
+interface AuthState {
+  isAuthenticated: boolean;
+  setIsAuthenticated: (by: boolean) => void;
+}
+
+export const useAuthStore = create<AuthState>()(
+  devtools((set) => ({
+    isAuthenticated: false,
+    setIsAuthenticated: (payload) => set(() => ({ isAuthenticated: payload })),
+  }))
+);
+
+
+===== src/flux/store/bookshelf.store.ts =====
+
+import { IBookshelf } from 'src/shared/interfaces';
+import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
+
+interface BookshelfStore {
+  bookshelf: IBookshelf | null;
+  setBookshelf: (payload: IBookshelf) => void;
+}
+
+export const useBookshelfStore = create<BookshelfStore>()(
+  devtools((set) => ({
+    bookshelf: null,
+    setBookshelf: (payload) => set(() => ({ bookshelf: payload })),
+  }))
+);
+
+
+===== src/flux/store/index.ts =====
+
+export { useAuthStore } from './auth.store';
+export { useBookshelfStore } from './bookshelf.store';
+export { useUserStore } from './user.store';
+export { usePaginationStore } from './pagination.store';
+
+
+===== src/flux/store/pagination.store.ts =====
+
+import { IMeta } from 'src/shared/interfaces';
+import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
+
+interface PaginationState extends IMeta {
+  setTake: (take: number) => void;
+  setCurrentPage: (currentPage: number) => void;
+  setTotalItems: (totalItems: number) => void;
+  setTotalPages: (totalPages: number) => void;
+}
+
+export const usePaginationStore = create<PaginationState>()(
+  devtools((set) => ({
+    take: 25,
+    currentPage: 1,
+    totalItems: 0,
+    totalPages: 0,
+    setTake: (take) => set(() => ({ take })),
+    setCurrentPage: (currentPage) => set(() => ({ currentPage })),
+    setTotalItems: (totalItems) => set(() => ({ totalItems })),
+    setTotalPages: (totalPages) => set(() => ({ totalPages })),
+  }))
+);
+
+
+===== src/flux/store/user.store.ts =====
+
+import {
+  IBookshelf,
+  IUser,
+  IUserForkshelf,
+  Visibility,
+} from 'src/shared/interfaces';
+import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
+
+type UserStore = {
+  user: IUser;
+  setUser: (payload: IUser) => void;
+  setInitialUser: () => void;
+  addUserBookshelf(payload: IBookshelf): void;
+  updateUserBookshelves(payload: IBookshelf): void;
+  deleteUserBookshelf(payload: string): void;
+  onUserForkshelf(payload: IUserForkshelf): void;
+  deleteUserForkshelf(forkshelfId: string): void;
+};
+
+type GroupKey = 'public' | 'private';
+
+export const initialUser: IUser = {
+  id: '',
+  firstName: '',
+  lastName: '',
+  profileImgUrl: '',
+  totalForks: 0,
+  forkedshelves: [],
+  bookshelves: {
+    private: [],
+    public: [],
+  },
+};
+
+export const useUserStore = create<UserStore>()(
+  devtools((set) => ({
+    user: initialUser,
+    setUser: (payload: IUser) => {
+      set({
+        user: payload,
+      });
+    },
+    setInitialUser: () => {
+      set({
+        user: initialUser,
+      });
+    },
+    addUserBookshelf: (payload: IBookshelf) => {
+      const { bookshelves } = useUserStore.getState().user;
+      const privateBookshelves = bookshelves?.private || [];
+      const publicBookshelves = bookshelves?.public || [];
+
+      payload.visible === Visibility.PUBLIC
+        ? publicBookshelves.push(payload)
+        : privateBookshelves.push(payload);
+
+      const updatedUser = {
+        ...useUserStore.getState().user,
+        bookshelves: {
+          private: privateBookshelves,
+          public: publicBookshelves,
+        },
+      };
+      set({
+        user: updatedUser,
+      });
+    },
+    updateUserBookshelves: (payload: IBookshelf) => {
+      const { bookshelves } = useUserStore.getState().user;
+
+      if (!bookshelves) return;
+
+      const privateBookshelves = bookshelves?.private || [];
+      const publicBookshelves = bookshelves?.public || [];
+
+      const mergedBookshelves = [...privateBookshelves, ...publicBookshelves];
+
+      // find the matching bookshelf
+      const matchingBookshelf = mergedBookshelves.find(
+        (bookshelf) => bookshelf.id === payload.id
+      );
+
+      if (!matchingBookshelf) return;
+
+      // update the matching bookshelf
+      // then group the bookshelves by visibility
+      const updatedBookshelves = mergedBookshelves
+        .map((bookshelf) => {
+          if (bookshelf.id === payload.id) {
+            return payload;
+          }
+          return bookshelf;
+        })
+        .reduce(
+          (group: Record<GroupKey, IBookshelf[]>, bookshelf) => {
+            const { visible } = bookshelf;
+
+            group[visible.toLowerCase() as GroupKey] =
+              group[visible.toLowerCase() as GroupKey] ?? [];
+            group[visible.toLowerCase() as GroupKey].push(bookshelf);
+            return group;
+          },
+          {
+            public: [],
+            private: [],
+          }
+        );
+
+      const updatedUser = {
+        ...useUserStore.getState().user,
+        bookshelves: updatedBookshelves,
+      };
+      set({
+        user: updatedUser,
+      });
+    },
+    deleteUserBookshelf: (payload: string) => {
+      const { bookshelves } = useUserStore.getState().user;
+
+      if (!bookshelves) return;
+
+      const privateBookshelves = bookshelves?.private || [];
+      const publicBookshelves = bookshelves?.public || [];
+
+      const mergedBookshelves = [...privateBookshelves, ...publicBookshelves];
+
+      // update the matching bookshelf
+      // then group the bookshelves by visibility
+      const updatedBookshelves = mergedBookshelves
+        .filter((bookshelf) => bookshelf.id !== payload)
+        .reduce(
+          (group: Record<GroupKey, IBookshelf[]>, bookshelf) => {
+            const { visible } = bookshelf;
+
+            group[visible.toLowerCase() as GroupKey] =
+              group[visible.toLowerCase() as GroupKey] ?? [];
+            group[visible.toLowerCase() as GroupKey].push(bookshelf);
+            return group;
+          },
+          {
+            public: [],
+            private: [],
+          }
+        );
+
+      const updatedUser = {
+        ...useUserStore.getState().user,
+        bookshelves: updatedBookshelves,
+      };
+      set({
+        user: updatedUser,
+      });
+    },
+    onUserForkshelf: (forkshelf: IUserForkshelf) => {
+      const { forkedshelves } = useUserStore.getState().user;
+      const updatedForkedshelves = forkedshelves
+        ? [...forkedshelves, forkshelf]
+        : [forkshelf];
+
+      const updatedUser = {
+        ...useUserStore.getState().user,
+        forkedshelves: updatedForkedshelves,
+      };
+      set({
+        user: updatedUser,
+      });
+    },
+    deleteUserForkshelf: (forkshelfId: string) => {
+      const { forkedshelves } = useUserStore.getState().user;
+
+      if (!forkedshelves) return;
+
+      const updatedForkedshelves = forkedshelves.filter(
+        (forkshelf) => forkshelf.id !== forkshelfId
+      );
+
+      const updatedUser = {
+        ...useUserStore.getState().user,
+        forkedshelves: updatedForkedshelves,
+      };
+      set({
+        user: updatedUser,
+      });
+    },
+  }))
+);
+
+
+===== src/index.css =====
+
+/* Define the scrollbar styles */
+::-webkit-scrollbar {
+  background-color: #1b1d2e;
+  margin: 0;
+  width: 6px;
+  height: 6px;
+}
+
+/* Define the scrollbar track styles */
+::-webkit-scrollbar-track {
+  background-color: #1b1d2e;
+}
+
+/* Define the scrollbar thumb styles */
+::-webkit-scrollbar-thumb {
+  background-color: #3e8e7e;
+  border-radius: 10px;
+}
+
+/* Define the scrollbar corner styles */
+::-webkit-scrollbar-corner {
+  background-color: #1b1d2e;
+}
+
+/* Define the scrollbar button styles */
+::-webkit-scrollbar-button {
+  background-color: #1b1d2e;
+  height: 100%;
+}
+
+/* Define the scrollbar hover styles */
+::-webkit-scrollbar-thumb:hover {
+  background-color: #bcb6d4;
+}
+
+
+===== src/layouts/ExploreLayout.tsx =====
+
+import {
+  Container,
+  Flex,
+  Heading,
+  Select,
+  Stack,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
+import Pagination from 'src/components/Pagination/Pagination';
+import { Outlet } from 'react-router-dom';
+import { usePaginationStore } from 'src/flux/store';
+
+export default function ExploreLayout() {
+  const { take, currentPage, totalPages, setCurrentPage, setTake } =
+    usePaginationStore();
+
+  return (
+    <Container maxW="100%" px={10} py={8}>
+      <Stack spacing={10} alignItems="center">
+        <Heading textAlign="center">What's New</Heading>
+        <Flex
+          w="100%"
+          alignItems="center"
+          justifyContent={'space-between'}
+          gap={6}
+          alignSelf={'start'}
+        >
+          <VStack gap={2}>
+            <Text>Items per page</Text>
+            <Select value={take} onChange={(e) => setTake(+e.target.value)}>
+              <option value={'25'}>25</option>
+              <option value={'50'}>50</option>
+              <option value={'75'}>75</option>
+              <option value={'100'}>100</option>
+            </Select>
+          </VStack>
+
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={(page) => setCurrentPage(page)}
+          />
+
+          <Text>
+            page {currentPage} of {totalPages}
+          </Text>
+        </Flex>
+        <Outlet />
+        {/* <Grid
+          templateColumns={[
+            'repeat(1, 1fr)',
+            'repeat(1, 1fr)',
+            'repeat(2, 1fr)',
+            'repeat(3, 1fr)',
+            'repeat(4, 1fr)',
+          ]}
+          gap={6}
+        >
+          {bookshelves.map((bookshelf) => {
+            return (
+              <GridItem key={bookshelf.id} w="100%">
+                <BookshelfCard bookshelf={bookshelf} />
+              </GridItem>
+            );
+          })}
+        </Grid> */}
+      </Stack>
+    </Container>
+  );
+}
+
+
+===== src/layouts/ProfileLayout.tsx =====
+
+import { Avatar, Box, Image } from '@chakra-ui/react';
+import { useUserStore } from 'src/flux/store';
+
+export default function ProfileLayout() {
+  const { user } = useUserStore();
+  return (
+    <Box>
+      <Image
+        bg="teal.500"
+        h="260px"
+        w="100%"
+        src="https://images.unsplash.com/photo-1419640303358-44f0d27f48e7?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1385&q=80"
+        objectFit="cover"
+      />
+      <Box position="relative" mb={16}>
+        <Box
+          position="absolute"
+          top="50%"
+          left="50%"
+          transform="translate(-50%, -50%)"
+        >
+          <Avatar
+            size="xl"
+            name={`${user?.firstName} ${user?.lastName}`}
+            src={user?.profileImgUrl}
+            border="2px solid teal"
+          />
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+
+===== src/layouts/SidebarLayout.tsx =====
+
+import { Box, Container, Flex, useDisclosure } from '@chakra-ui/react';
+import { useNavigate, Outlet } from 'react-router-dom';
+import Sidebar from 'src/components/Sidebar/Sidebar';
+import * as API from 'src/api';
+import { useEffect } from 'react';
+import { useUserStore } from 'src/flux/store/user.store';
+import Loading from 'src/components/Preloader/Loading';
+
+export default function SidebarLayout() {
+  const navigate = useNavigate();
+  const { isOpen, onToggle } = useDisclosure();
+  const {
+    isOpen: loading,
+    onOpen: onLoading,
+    onClose: onLoaded,
+  } = useDisclosure();
+
+  const { setUser, setInitialUser } = useUserStore();
+
+  const fetchUser = async () => {
+    onLoading();
+    try {
+      const { data } = await API.userAPI.getMe();
+
+      setUser(data);
+    } catch (error) {
+      setInitialUser();
+      navigate('/');
+    } finally {
+      onLoaded();
+    }
+  };
+
+  useEffect(() => {
+    fetchUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (loading) return <Loading />;
+
+  return (
+    <Flex w="100%" minH={'100vh'} position={'relative'}>
+      <Box
+        w={isOpen ? ['100%', '25rem'] : '0'}
+        h="100vh"
+        position={['absolute', 'relative']}
+        background={'gray.700'}
+        transition={'all ease 0.3s'}
+        zIndex={'overlay'}
+      >
+        <Box
+          w="8"
+          h="8"
+          bg={isOpen ? 'gray.800' : 'gray.700'}
+          position="absolute"
+          top="16"
+          right={'-4'}
+          transform={'rotate(45deg)'}
+          boxShadow={'dark-lg'}
+          onClick={onToggle}
+        />
+        <Container w="100%" h="100%">
+          <Sidebar isOpen={isOpen} />
+        </Container>
+      </Box>
+      <Box w="100%" h="100vh" overflowY="auto">
+        <Outlet />
+      </Box>
+    </Flex>
+  );
+}
+
+
+===== src/main.tsx =====
+
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { GoogleOAuthProvider } from '@react-oauth/google';
+import { ChakraProvider } from '@chakra-ui/react';
+import App from './App.tsx';
+
+const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+import theme from './shared/themes';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+  <React.StrictMode>
+    <GoogleOAuthProvider clientId={clientId}>
+      <ChakraProvider theme={theme}>
+        <App />
+      </ChakraProvider>
+    </GoogleOAuthProvider>
+  </React.StrictMode>
+);
+
+
+===== src/pages/Book/Book.tsx =====
+
+import { useState, useEffect } from 'react';
+import {
+  Box,
+  Button,
+  Container,
+  Flex,
+  Grid,
+  Heading,
+  Image,
+  Stack,
+  Tag,
+  Text,
+  VStack,
+  useBreakpointValue,
+  useDisclosure,
+  useId,
+} from '@chakra-ui/react';
+import { useParams } from 'react-router-dom';
+import * as API from 'src/api';
+import { IBook, IBookReview } from 'src/shared/interfaces';
+import Loading from 'src/components/Preloader/Loading';
+import BookCard from 'src/components/Card/BookCard';
+import { useAuthStore } from 'src/flux/store';
+import AddBookModal from './components/Modal/AddBookModal';
+import BookReviewCard from './components/Card/BookReviewCard';
+import BookReviewModal from './components/Modal/BookReviewModal';
+import Rating from './components/Rating/Rating';
+import axios, { AxiosError } from 'axios';
+
+// const testReview: IBookReview[] = [
+//   {
+//     user: 'Ivana Books Are Magic',
+//     text: "The Kitchen God's Wife was my second novel by Amy Tan. As it often the case with Tan, this novel focuses on the dynamics of an American Chinese family, more precisely on the relationship between a mother and a daughter. There are other characters, but there is no doubt that the mother and the daughter are the protagonists of this novel. Pear and Winnie are not only the sole narrators, they are what this novel is about. The Kitchen God’s Wife opens with the daughter’s narration. Pearl has been born to a Chinese mother and Chinese American father, that is, Pearl’s mother moved to USA to get married to an American Chinese man. Consequently, Pearl’s mother Winnie is still deeply rooted in her Chinese culture. Pearl, on the other hand, has grown up in USA and belongs to another culture. Pearl has a secret that she hides from her mother. Pearl has multiple sclerosis, a vicious immune disease (all immune diseases are chronic and incurable, so it is perhaps not that strange that Pearl hides it from Winnie). Pearl’s condition being something that I understand perfectly (suffering from an immune disease myself), made it easier for me to get involved into the story from the start. As the story progresses, we realize that the relationship between the Pearl and Winnie is quite complex, which by might another reason why Pearl has revealed her health condition to almost everyone but Winnie.When an elderly aunt dies, Pearls meditates about her past and present. While Pearl is reflecting on and writing about Chinese funeral customs, she also shares a lot about Chinese beliefs and traditions. I quite enjoyed reading about that. The way Pearl was explaining cultural related things was simple but interesting. Pearl doesn’t go into great detail, but as I said, she does some cultural explaining. What follows next is that Pearl’s mother Winnie invites Pearl and her family to an engagement party of their cousin. At the same time, Pearl’s aunt Helen confront Pearl, insisting that Pearl must tell Winnie the truth about her health condition or the aunt will. Helen does the same thing to Winnie, demanding that Winnie reveals her past (and the secrets it hides) to Pearl. I won’t get into what happens next (to avoid spoilers) but I need to mention that Winnie becomes a narrator as well. Winnie retells her incredibly painful life with a powerful voice. At times it was difficult to read about everything that happened to Winnie, I often felt like it was, quite frankly, too much. Is it even possible that so many horrible things can happen to somebody? There were a few episodes that could have been left out, as there was no need to turn an already tragic story into some kind of a contest of how many horrible things can happen to a single person. At one point I even felt frustrated, wondering how Winnie will ever manage to escape the vicious circle she was trapped in, but I’m certainly glad I continued reading as it all comes together in the end. Winnie makes for an amazing narrator, I simply loved her character. Even if I felt there was simply too much happening to Winnie, I sympathized with her every step of the way. While I was reading Winnie’s story I felt transported to another time and place. Pearl’s narrative is modern, Winnie’s is more old fashion, and somehow these two work perfectly together. Some parts of Winnie’s narrative continue to haunt me, especially one particular sentence that also happens to be my favourite quote from this book: „That is the saddest thing when you lose someone you love- that person keeps changing. And later you wonder. Is it the same person I lost? Maybe you lost more, maybe less, there are thousand things that come from imagination and you don't know which is which, which was true, which is false\".  I sweat that has to be one of the most profound things ever written about grief. When we mourn for somebody, when we try to accept somebody’s death, what we are afraid of is not only how we will live without them but how we will leave without their memory. The older I get, the more I realize that memory often plays trick on us. It is not as reliable as we want and need it to be. This the worst of pain, to wonder whether we remember the loved ones correctly, and knowing there is no way we can know for sure. That doubt (often followed by guilt) is perhaps what hurts us the most. On overall, I would say that this novel was easier to follow than The Joy Luck Club, mainly because there are only two narrators. In addition, the narrators both have very distinct voices. It is easy to understand both Winnie and Pearl but perhaps even more importantly one can understand why misunderstandings between them occur, perhaps even why they had to occur. Their relationship is a complex but a loving one. The way Pear and Winnie act both in respect to one another and to other people makes sense, the motivation behind their actions is very clear. This rounded character development is something I quite liked. Their characters are better developed and more rounded compared to those in The Joy Luck Club (even if we admit that there was less place for character development in that book, I have to notice that those characters were a little flat while these are anything but). Finally, both Winnie's and Pearl's life stories are interesting and worth reading, even if I think that on Winnie’s side of things there was some exaggeration. Not in the sense that these kind of terrible things described in Winnie’s life story didn’t use to happen to women, and probably still do for that matter, but in the sense that it felt excessive to include that amount of trauma and put it all on the shoulders of one character.This novel seems better developed and more mature than Tan’s first, yet somehow I still liked it a bit less than The Joy Luck Club. Having already been introduced to similar themes in Amy Tan’s previous novel, I have to admit that I felt a little less involved in the story. Reading The Joy Luck Club felt like being immersed into a magical world. I felt involved while I was reading this book, but not as fully immersed into the narrative as with the first one. There is magic in this one for sure, but something of that newness of reading experience that contributed to the feeling of what I now can call ‘wonder’ is gone. Had this been the first Amy Tam novel I have ever read, I would have had probably given it five stars, this way I think that a four star marking is more appropriate. I loved this novel but I can’t say I have fallen madly in love with it or anything like that. I had a feeling I got what I was hoping for, if you know what I mean, but there wasn’t anything extra. However, there is no doubt in my mind that The Kitchen God's Wife is a powerful novel, one well worth reading. I would certainly recommend this one, especially to those interested in themes it explores. ",
+//     rating: '4',
+//     positivity: 0.194,
+//     negativity: 0.093,
+//     neutrality: 0.713,
+//     compound: 0.9993,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Hollie',
+//     text: 'Maybe its because I just finished it, but I really liked this book. This is a story of a Chinese woman named "Winnie" and the secrets she keeps from her daughter, not only to protect her daughter, but to protect herself and her best friend. As with many of the books we read, Winnie has had a hard life, almost horrific in some respects but the reason I love her is that the story isn\'t tragic, she doesn\'t complain about it (too much), or make herself out to be a hero, well except maybe in her own mind. She tells her story to her daughter and it is as if I would tell something to my best friend, there are some embellishments, side gossip stories, and a little humor. The relationship between Winnie and her best friend Hulan/Helen is so realistic it has to make you laugh a little inside. The things they go through, the love/hate relationship, its like a dramatic or disfunctional version of I love Lucy, its makes it so much easier to connect to these characters and a much more enjoyable read.',
+//     rating: '4',
+//     positivity: 0.331,
+//     negativity: 0.061,
+//     neutrality: 0.608,
+//     compound: 0.9973,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Willow ',
+//     text: 'Amy Tan writes about women (complex women!) and I think that’s one of the things I love about her books. The men in her stories are shadows, almost undeveloped, with little presence except when they are cruel and threatening. I found this closed women’s world wonderfully refreshing, especially after reading so many books where men are the main focus. In The Godfather, Mario Puzo jumped into Mama Corleone’s point of view for just one small bit; just long enough to reveal that the wife of the mafia godfather did not concern herself with her husband’s violent world. She didn’t care. After all, men never concerned themselves with women’s problems. They were from two different worlds, and this separate view reminded me of Winnie, the main protagonist in The Kitchen God’s Wife. Winnie is so distant from her cruel husband that she doesn’t even know if Wen Fu is a gangster, and Tan never confirms it either. After all, it’s not important. The main focus is all about women. And the women are vivid too. Winnie and Helen come alive. By the end of the book I felt I knew them… quite well. Both their personalities and voices are so strong. I can still imagine them bickering with each other. And they are friends too -- true friends, who resent and care about each other. They even talk trash, yet they still stick together. I found this push and pull so real. There’s always a bit of one-upmanship with friends, and Tan knows this. You want good things for your friends, but you never want them to be too successful or too happy. It’s like sibling rivalry. LOLAnother great character was Auntie Du, who is an older woman with no husband (he died) and no money. She can’t even write. But she turns out to be this lovely hero, whom I just wanted to hug. In a society that undervalues widows and spinsters, I loved that she saved the day, and she didn’t even ask for credit. What a great character! As with all of Tan’s books, I love her simple but lyrical prose, and I love all the details she adds about China before and after the war. Tan takes you a different world and a different culture, but makes it familiar simply by introducing you to these fascinating and flawed women. The love and pain they feel is universal, and I found myself quite choked up at the end, thinking about the friends and family that are in my own women’s world. Problems I had with this book were the slow parts. Winnie’s daughter Pearl is definitely not as interesting as her mom (although I found her relationship with her mother poignant.) Wen Fu (Winnie’s husband) is almost too cruel, too inhuman. He’s such a monster. I really hated him, which is good for a villain. But like all Tan’s men, he was a shadow, very evil, but a shadow nevertheless. I think Tan revealed way too much of the ending in the beginning when Pearl is telling her story. Having Winnie go back and explain how things led up to where she was in the present, when you already know the outcome, kills a lot of the suspense. But all in all, I enjoyed this a lot. If you’ve never read a Tan book, you’ll be instantly transported to a new world. But if you’ve read her other books, you’ll definitely recognize many of the same themes and character types that she usually writes about. I give The Kitchen’s God’s Wife **** ½. It’s a great book!',
+//     rating: '5',
+//     positivity: 0.186,
+//     negativity: 0.108,
+//     neutrality: 0.706,
+//     compound: 0.9955,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Debbie Zapata',
+//     text: "Secrets. Mothers and daughters nearly always keep secrets from each other. But at some point in life the secrets need to be told....don't they? Winnie, Pearl's mother, faces this dilemma. Winnie's dearest friend Helen is threatening to tell Pearl all of the secrets of Winnie's early years in China. So Winnie decides to tell Pearl her life story before Helen does. Because of course Helen would not tell it correctly anyway.But Pearl has a secret of her own. Will hearing her mother's secrets give her the courage to share hers?This book was sometimes quite painful to read. Readers who are overly sensitive to scenes of abuse of any kind may not be able to deal with parts of this story. We see what Winnie lived through because of her arranged marriage to a complete jerk; and from the war in China in the 1930's and 40's. She suffered immensely but did have a few triumphs at times and somehow held onto a deep-down core of strength that perhaps surprised even herself. Chance is the first step you take, luck is what comes afterward.But you have to have the courage to take that first step, and trust that the luck will follow your path. I think Winnie did this the best way she could. I hope Pearl learns to do the same. I promised my mother that I would take her this book in May. She recently discovered Tan's work when she read The Bonesetter's Daughter. We are planning a book swap. It will be fun to discuss them after reading, because we have discovered a bit of a secret between ourselves lately. Every so often we both actually like the same books! Maybe that means one or the other of us is getting older and smarter?",
+//     rating: '4',
+//     positivity: 0.209,
+//     negativity: 0.082,
+//     neutrality: 0.71,
+//     compound: 0.9938,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Debra ',
+//     text: "The book begins with Pearl planning on attending a wedding but then also learns there is a funeral. As most of Tans books, this book deals with family history, relationships, some cultural history of China, the life of women in China and assimilation to the United States.Winnie and her friend Helen have a kept a secret for most of their lives, Winnie's daughter Pearl also has a secret she has been keeping from her Mother. Helen steps in, claims she is dying (is she?) and tells each Winnie and Pearl that they need to tell their secrets or she will. Winnie decides that she will tell her daughter what she has kept secret from her.Winnie's story is set on a small island outside of Shanghai in the 20's but she moves to other locations in China prior to coming to the United States in 1949.Winnie's story is a sad one, born to a beautiful mother who one day disappeared she is sent to live with a distant relative, he way of life changes drastically. She ends up being married to a man who physically and emotionally abuses her. This is only the beginning. Her story may be painful to some who have suffered domestic violence, or who have suffered the loss of their children. Winnie does not have a happy life until she meets Pearl's father in China at a Military Dance. They fall in love and then begins the story of Winnie trying to escape to be with the man she loves. Pearl in turn, shares her \"secret\" with her Mother. Her secret does not have the same impact (for me the reader). Their shared confessions serve to bring them closer and ends with Winnie wanting to take Pearl on a trip. Amy tan does complex relation ships well. She is able to show the complexities of Mother/Daughter relationships. Winnie and Pearl were not close their relationship has not always been good. Tan also writes about female friendships, husband/wife relationships in this book. Her writing is beautiful and lyrical. I enjoyed how Winnie's story was told. It almost felt like a book within a book. 4 Stars for me. I found I did not like this book as much as I liked some of her others. Tan's writing is beautiful but at times I wanted to have things speed up a little. Some may not like the changing POV of the main characters. But I think most wont mind.",
+//     rating: '4',
+//     positivity: 0.147,
+//     negativity: 0.091,
+//     neutrality: 0.762,
+//     compound: 0.9807,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'L Y N N',
+//     text: "Full review: http://books-n-music.blogspot.com/201.... I never cease to be amazed at the treatment and plight of women throughout history. I'm certain I wouldn't have lived long, 'cause, honestly, my goal would have been to make sure I took out at least a couple of the meanest men with me! Unbelievable to me and so very very sad. How can dismissing half the human race be justified? I assume Tan is accurate in her portrayal of females in China during the early to almost mid-20th Century. And if so...well, it just wasn't right. And her first/Chinese husband. What a vile creature. Wen Fu had absolutely no redeeming qualities whatsoever. I was so very glad for her to find Jimmie and make a life with him in the U.S. At least she was able to enjoy what appeared to be a true partnership and genuine love and respect with her second husband. (I feel as if I know that feeling well!) And the keeping of secrets and divulging of withheld knowledge and history...such a fascinating practice amongst us humans toward one another! Especially with regard to our own children. More and more I realize that no one person knows every little thing about any of us. We choose to share certain things with certain others, but I'm sure no one person has shared every little thing about themselves with any one other person...we spread ourselves out amongst those we know, as it were. And really, what do our grown children know about us? Especially with regard to our prior history before raising children? Probably very little. And if they knew more? Would it be eye-opening as it seemed to be for Pearl? Or not...? What an amazing study of secrets and relationships!",
+//     rating: '5',
+//     positivity: 0.139,
+//     negativity: 0.047,
+//     neutrality: 0.814,
+//     compound: 0.97,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Donna',
+//     text: "The bulk of this story takes place in war time in China. With that being said, I liked how this was NOT a story or retelling of that historical fact. It truly was a story of a woman who was torn oftentimes between traditonal China and wanting a better life. Her life had so much tragedy I was sad to read some of it. But it was all told for an important purpose and not just to be told for the story's sake. Amy Tan's characters are always so well developed as well as her descriptions of what is all around with out being boring or pointless (that is one of my biggest pet peeves). I always feel like I know her characters so well, both the flaws and the strengths.",
+//     rating: '4',
+//     positivity: 0.175,
+//     negativity: 0.081,
+//     neutrality: 0.744,
+//     compound: 0.9306,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Anna',
+//     text: "Had to catch my breath....I just love Amy Tan, and I wanted to give this modern classic five stars because she's certainly worth it as a writer. But I kept hoping and worrying about our main character, Winnie! How many times can one person get f--ed over in a lifetime? Before they're even 30?! I know, I know -- World War II, the Chinese, the Chinese, the Chinese, spousal abuse, the Chinese, the Chinese, the Chinese..... I get it......but I had to suspend my disbelief a bit at the end in a plot involving a final confrontation with the villain...... I also would have liked to see more development of the present day part of the story. Some loose ends didn't quite get tied up. But this is worth diving into headfirst -- Tan is a writer who's conversational style of narrati0n is so good, she takes you directly to the villages and cities in war-torn China so well, you're totally immersed in the story. The novel works as an inter-generation immigrant story as well as historical fiction and family drama -- if you like these types of fiction, you'll probably think this is worth a read. ",
+//     rating: '4',
+//     positivity: 0.172,
+//     negativity: 0.102,
+//     neutrality: 0.726,
+//     compound: 0.9132,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Elyse Walters',
+//     text: "I read this when it came out -- I thought I had written a review --no? It's holding -(all these years later) -a lasting wonderful reading impression. The culture -the relationships: struggles and love -the foods - it was all delicious.",
+//     rating: '5',
+//     positivity: 0.287,
+//     negativity: 0.053,
+//     neutrality: 0.66,
+//     compound: 0.9001,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Julia',
+//     text: "great story about a relationship between a mother and daughter. we all, to some degree, struggle with our relationships with our mothers. this book made me look deeply at my own relationship with my mom and got me thinking about how much about my mom and her life that i still don't know. my mom is reading this now and we've had some great conversations about this and what it means to our own relationship. this is a wonderful story about (1) the incredible love of a mother; (2) cultural assimilation and native cultures; (3) the rise of communist china; (4) a woman's fight for self-determination and empowerment; (5) surviving domestic violence.",
+//     rating: '5',
+//     positivity: 0.146,
+//     negativity: 0.072,
+//     neutrality: 0.782,
+//     compound: 0.8834,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Mary K',
+//     text: 'I was so caught up in the main character of this book that I often forgot I was reading fiction. Wonderful story, beautifully written. It will certainly make you realize how little we know about our mothers’ hearts and lives as human beings.',
+//     rating: '5',
+//     positivity: 0.209,
+//     negativity: 0,
+//     neutrality: 0.791,
+//     compound: 0.8689,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Joyce',
+//     text: "I decided to re-read this since it had been at least 15 years since I first read it and I remembered it not one whit (that says more about me than it does the novel). Yet there are Cliffs Notes on it now?! Arrgh! A friend of mine who teaches with me also admitted that she got tired of teaching the Joy Luck Club, so she started teaching this one instead because many of the same themes are explored.I'd agree it's every bit as satisfying as the Joy Luck Club, although if I had to choose between the two books to be stranded with on a desert island, I'd pick Amy Tan's first novel. I happen to love the alternating viewpoints in that book (which, I fully realize, confused the heck out of some people). The Kitchen God's Wife has a simple framing device and then it's told mostly from a single point of view, so it's less challenging in that regard. But the mother's story is every bit as heart-wrenching and Tan's pen is every bit as talented here. In fact, Amy Tan has written nothing I didn't like EXCEPT for her last novel, Saving Fish From Drowning, which was a total disaster. Hated. It.",
+//     rating: '4',
+//     positivity: 0.142,
+//     negativity: 0.068,
+//     neutrality: 0.79,
+//     compound: 0.856,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Jennifer Cole',
+//     text: 'What I learned from this book--my favorite part:"Isn\'t that how it is when you must decide with your heart? You are not just choosing one thing over another. You are choosing what you want. And you are also choosing what somebody else does not want, and all the consequences that follow. You can tell yourself, That\'s not my problem, but those words do not wash the trouble away. Maybe it is no longer a problem in your life. But it is always a problem in your heart."',
+//     rating: '5',
+//     positivity: 0.156,
+//     negativity: 0.03,
+//     neutrality: 0.814,
+//     compound: 0.8312,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Caroline',
+//     text: 'The book starts out in contemporary America, and is narrated by Pearl – a second generation Chinese emigrant, who is trying to balance her own 21st century American family life with the needs of her Chinese mother and her mother’s friends. From the third chapter on the narrating is taken over by Winnie, Pearl’s mother, and it transforms into being the story of her life – told against the background of her living in Shanghai in the 1930s and 40s, under the Kuomintang, but with the Communists already making their presence felt, and her experiences with the Japanese invasion of Shanghai . On a personal level it is about Winnie’s relationships, with her own mother, with her first husband Wen Fu, with her friends Hulan, Peanut, Min and Grand Auntie Du, and finally, about her relationship with the Chinese-American translator Jimmy Louie. The first pillar of the book for me was the suffocating nature of the family life portrayed. It starts in the present day, with a mother/daughter relationship that I found cringingly intrusive. In fact the whole family is way too over bearing, and that isn’t even just blood relatives. It also includes various friends who have been sucked into this gooey familial web. The second pillar was the superstition that is rife throughout the whole story. From the eccentricities of Grand Auntie Du’s household alter , to a plethora of omens that drench the lives of these people – inspiring or damning – and always taken seriously. At one stage there is a visit to a fortune teller, but this seems superfluous given that their lives are already heavily dominated by a super-awareness of portents of good and bad fortune.The third and final pillar of the book for me was the ubiquitous male dominance in Chinese society at this time. This was illustrated in the general culture, in the licence given to Winnie’s first husband, and in the heavy governance of her father, both towards her and her mother. Men ruled and marriage was all. But this pillar had woodworm.... The women in the story were rebelling – through friendship and support for one another, through the changing politics of the time, and through the sheer cussedness and determination of the main female protagonists in the story.My least favourite character at the beginning of the book was Helen, or Hulen as she was known in China, but as time went on I could not help but be beguiled by the riches that the author brought to her personality. She was stupid and clumsy, touching, wily, endearing, maddening, loyal, naive, preposterous, turncoat and vulnerable... By the end of the book I found her quite irresistible. Such a huge character. It was a pleasure to follow the ups and downs of her friendship with Winnie, and have my initial dislike so overturned. In fact all the women characters in the book had a lot of presence for me.The book ends with a return to the present day, with Winnie and her daughter Pearl coming to terms with a lot of things in one another’s lives that they had previously kept secret, and we sense a new closeness between them.For the most part though the book is harsh and quite brutal. Winnie did not have an easy life, not only in personal terms, but also in what she went through whilst being bombed, in fleeing the Japanese army, and in the aftermath of the war. Having said that – there is a happy ending – and the glow from that did much to warm the cockles of my cowardly heart.',
+//     rating: '3',
+//     positivity: 0.106,
+//     negativity: 0.093,
+//     neutrality: 0.801,
+//     compound: 0.8047,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Julie',
+//     text: "This is my favorite of Amy Tan's books. I loved it!",
+//     rating: '5',
+//     positivity: 0.473,
+//     negativity: 0,
+//     neutrality: 0.527,
+//     compound: 0.8016,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Colleen ',
+//     text: "Ying-gai = I should have. To me, king-gai meant my mother lived a life of regrets that never faded with time.Chance is the first step you take, luck is what comes afterward. I don't know why something that made me so happy then feels so sad now. Maybe that is the way it is with the best memories. Ai-ya!",
+//     rating: '5',
+//     positivity: 0.178,
+//     negativity: 0.094,
+//     neutrality: 0.728,
+//     compound: 0.7745,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Kasia',
+//     text: "I adore the way Amy Tan intertwines more than one story line into her books, at first glance it seems that the tale centers on Pearl, the daughter of a Chinese immigrant, who has morphed into the modern American culture and who finds her mother annoying and old fashioned at times. Once the reader gets familiar with Pearl the story then turns back to her mother, Winnie and her childhood friend Helen. Winnie's story is sad and beautiful at the same time, her suffering and struggles to overcome an abusive husband who's been keeping her from freedom half her life are intense and emotionally moving. Tan's rich, descriptive writing has deep meanings hidden in words. I found myself laughing quite often, which was a surprise because the story is pretty intense. As usual the author supplies us with deep insight into the ugly reality of life, one of my favorite lines was on page 352, \"The society is like bright pain applied on top of a rotten wood\" which made me stop and think, digest and absorb her wise words, Tan is a master of writing tales with imperfect characters, so many of them have so called rotten bases, and their struggle to improve and move on make the tale even more vivid and intense. In this case it was the way of life for Pearl in wartime China, the harsh reality was that she didn't have much of a saying; all the older men and women in her house seemed to run her life, and the male dominated culture didn't help when the girl was going through hardship, if anything it made her life more hellish, and at times it was hard to read but I continued, good books aren't always pretty.This was a good and potent read, I must warn readers that they might get angry at the bad men in Pearl's life, but her struggles never diminished her personality and her big heart, which she has to this day. I feel that Tan's books not only entertain but also teach a lot, not to mention show us how life in the past was so much harsher, and remind us of individual struggles that women still have to go through, whether they are someone's wife or daughter or best friend, and that deep down we are strong, and our stories are beautiful, and that life might never be fair, but we try our best to fight for it.",
+//     rating: '5',
+//     positivity: 0.137,
+//     negativity: 0.133,
+//     neutrality: 0.73,
+//     compound: 0.7328,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Meghan Becker',
+//     text: 'This is probably in my top 5. So good.',
+//     rating: '5',
+//     positivity: 0.416,
+//     negativity: 0,
+//     neutrality: 0.584,
+//     compound: 0.6115,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Spider the Doof Warrior',
+//     text: "I love this book. Winnie is so brave. She was stuck with an evil, horrible husband. She went through WW2. Her daughter didn't know all of this about her so she tells her all that she went through. It's a great book about revealing secrets and her daughter learns to admire her mother's strength and find the same in herself. Also, why do so many folks have to marry horrible, awful people?",
+//     rating: '4',
+//     positivity: 0.199,
+//     negativity: 0.172,
+//     neutrality: 0.629,
+//     compound: 0.5524,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Jacob Overmark',
+//     text: 'I run a zero-tolerance, almost fascistic, kitchen regime.So much that my better half jokingly have referred to herself as "The Kitchen God´s Wife", though with no resemblance at all to the Chinese myth.This is also the reason the novel is on my shelve.I admit I have been reluctant to enter into the universe of Amy Tan, and it turns out with good reason. It is probably a nice book to pick from Oprah Winfrey´s Book Club if you are of Chinese/American descent and have strained family relationships - otherwise you will hardly be able to relate. Despite all the "praise" it is nothing but a chick-literary lightweighter.  ',
+//     rating: '2',
+//     positivity: 0.083,
+//     negativity: 0.046,
+//     neutrality: 0.871,
+//     compound: 0.4404,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Carolyn F.',
+//     text: "I read this book years ago (okay decades). As with the other books I've read by this author, a lot of untold sorrows with a sort of redemption at the end. Good book.",
+//     rating: '4',
+//     positivity: 0.087,
+//     negativity: 0.078,
+//     neutrality: 0.836,
+//     compound: 0.0772,
+//     label: 'POSITIVE',
+//   },
+//   {
+//     user: 'Magrat Ajostiernos',
+//     text: '3,5/5Esta novela habla de maltrato en el marco de la China previa y posterior a la Segunda Guerra Mundial. Vamos a ver todo tipo de acontecimientos históricos que van a pasar por la protagonista a veces con mayor y otras con menor peso, pero una vez más Amy Tan habla más de personajes que de hechos, y nos muestra la fortaleza de una mujer que debe sobrevivir ante todo tipo de adversidades, siendo la primera y la peor de ellas su propio marido.Me gustó mucho la manera en que narra la historia, contándosela por fin a su hija y haciendo de esta manera las paces con ella, aprendiendo a confiar. Esto hace que la historia sea muy sencilla y directa, plagada de anécdotas y expresiones cotidianas, sin ningún tipo de dramatismo y pasando de puntillas por los momentos más amargos de su vida.De la misma manera eso hace que para mi haya sido una historia un poco fría con la que no he acabado de "meterme".Y de todas maneras me ha gustado y he aprendido con ella, como siempre me pasa con Amy Tan ♥︎',
+//     rating: '3',
+//     positivity: 0.014,
+//     negativity: 0.033,
+//     neutrality: 0.953,
+//     compound: -0.5267,
+//     label: 'NEGATIVE',
+//   },
+//   {
+//     user: 'Carla',
+//     text: "I thought I had read this book many years ago, but knew that if I had, I would notice right away. I guess I didn't read it! What an wonderful story. A story of secrets held for many many years. Of a Mother and daughter from not only different generations, but cultures and continents. I find the stories of new immigrants and their American born children fascinating. Particularly when the immigrants life in their home country was impoverished, abusive, and horrifying particularly due to war. There is then such a huge gap between the parents and children, and lack of understanding, unless stories are shared. The threat given, of secrets being exposed, sets the story up for a history that the mother shares with her daughter. It's never too late to reveal how your history impacted on who you are today. ",
+//     rating: '5',
+//     positivity: 0.114,
+//     negativity: 0.158,
+//     neutrality: 0.728,
+//     compound: -0.8496,
+//     label: 'NEGATIVE',
+//   },
+//   {
+//     user: 'Deacon Tom F',
+//     text: 'I was very disappointed with this book. It starts out very very well with a great mother daughter relationship story but soon moves into the story of Winnie’s life which gets very boring and at times even difficult to read.I was very disappointed',
+//     rating: '2',
+//     positivity: 0.085,
+//     negativity: 0.254,
+//     neutrality: 0.661,
+//     compound: -0.8723,
+//     label: 'NEGATIVE',
+//   },
+//   {
+//     user: 'Mariah Roze',
+//     text: "I read this book for the Goodreads' Book Club: Diversity in All Forms! If you'd like to join the discussion here is the link: https://www.goodreads.com/topic/show/...This book is an extremely short read. I read it in less than 24 hours while working and going to school. The story takes a huge turn when Winnie shares what her life was like in China. This is a sad, but eye-opening story that is definitely realistic fiction!\"Winnie and Helen have kept each other's worst secrets for more than fifty years. Now, because she believes she is dying, Helen wants to expose everything. And Winnie angrily determines that she must be the one to tell her daughter, Pearl, about the past—including the terrible truth even Helen does not know. And so begins Winnie's story of her life on a small island outside Shanghai in the 1920s, and other places in China during World War II, and traces the happy and desperate events that led to Winnie's coming to America in 1949.\"",
+//     rating: '4',
+//     positivity: 0.104,
+//     negativity: 0.137,
+//     neutrality: 0.759,
+//     compound: -0.8869,
+//     label: 'NEGATIVE',
+//   },
+//   {
+//     user: 'Repellent Boy',
+//     text: 'Winnie y su hija Pearl no terminan de entenderse. El hecho de que una sea una mujer china que emigró a Estados Unidos, y la otra, pese a sus ascendencia china, haya nacido como americana, crea un choque cultural que tensa la relación de ambas y las mantiene separadas. La tía de Pearl, Helen, siempre esta cerca de su madre Winnie, y aunque a veces no parece que tengan buena relación, la realidad es que llevan toda la vida juntas. La enfermedad de Helen dará el pistoletazo de salida a esta cruda historia, y es que ante el miedo de morir llena de secretos, Helen convence a Winnie para que cuenten todo lo que llevan callando más de 40 años, todo lo que Pearl nunca supo de la vida de su madre.Hace años leí “El club de la buena estrella” y se convirtió instantáneamente en un favorito. Me fascinó ese choque cultural entre esas cuatro madres chinas con sus cuatro hijas americanas, me enterneció y me tocó la fibra a muchos niveles. Esas madres que tratan de entender a sus hijas en un mundo que les resulta extraño, que rechaza sus tradiciones y su cultura, y unas hijas que se encuentran inmersas en medio de dos culturas tan opuestas, sin saber a donde pertenecen. Ha sido una alegría descubrir que bajo diferentes historias y formas, el tema fetiche de Amy Tan sigue siendo el mismo, pues, además de muchas otras cosas, “La esposa del dios fuego” toma como punto de partida esta falta de entendimiento entre madre e hija, y traza la senda a seguir para que puedan encontrarse en el camino.Mientras Winnie va contándonos su historia el lector puede ir descubriendo mucho del contexto histórico chino de la época. La historia de Winnie abarca desde principios de los años 20 en una Shanghai moderna y rica, lugar donde Winnie nace en una acomodada familia, hasta finales de los años cuarenta. Durante estos años, China asiste a muchos cambios, los japoneses invaden China y todo se pone patas arriba, pero los años pasan y los japoneses no serán el único peligro de China, ya que la batalla entre el Kuomintang y los comunistas se ha ido fraguando poco a poco. China encadena un año tras otro de grandes desequilibrios, guerras, hambrunas y pobreza, y bajo todo este contexto asistiremos a la vida Winnie.Winnie es obligada a casarse con Wen Fu, que no exagero si os digo que se ha convertido en uno de los personajes más repulsivos que he leído en mi vida. Repulsivos a niveles en los que me hubiera gustado meterme dentro del libro y arrancarle la cabeza. Sin embargo, me gusta mucho la construcción del personaje y como Amy Tan sabe presentarlo como un caballero tierno y atento, un gran conquistador, que solo revela su personalidad real cuando tiene atrapada a su presa. Un retrato muy acertado de la figura del maltratador. También he detestado al marido occidental de Pearl, ya en la actualidad de la novela (los noventa), porque constantemente ridiculiza la cultura de su suegra, haciéndola de menos, mientras su hija lo permite. Por otra parte, me ha gustado mucho la propia Winnie, que pese a haber tenido una vida dura, es un personaje que se recompone y que sale adelante con una fortaleza inagotable. Creo que “La esposa del dios fuego” es de esos libros que enseñan mucho, no solo en cuanto a contexto histórico, sino culturalmente hablando, en cuanto a tradiciones y costumbres propias del día a día, y sobre como se relacionan las personas. He disfrutado mucho de la relación de Helen y Winnie, esa amistad que siempre pendía de un hilo, pero que conseguía salir a flote a base de esas costumbres tan interiorizadas sobre como tratar o agradar al otro. También me ha impactado mucho como sus personajes tienden a relativizar grandes desgracias, no permitiéndose caer nunca ante el dolor de la muerte de ningún ser querido. Es algo que me he encontrado mucho en la literatura china, e imagino que es fruto de todo ese desequilibrio que el país ha experimentado en el último siglo, de continuas guerras, donde seguir adelante era la única posibilidad, pasara lo que pasara.Es un libro duro y crudo, que pese a no relamerse con escenas traumáticas muy explícitas, sí que las muestra sin temor y eso a veces desgarra un poco. Hacía mucho tiempo que no leía Amy Tan, pero ha sido un gustazo reencontrarme con ella. Encuentro en sus historias, pese al drama que las caracteriza, un sitio seguro, de historias sobre mujeres fuertes, de aprendizaje y de denuncia. Me despiertan los mismos sentimientos que la obra de Lisa See. Espero que nuestro próximo encuentro no tarde en llegar.',
+//     rating: '4',
+//     positivity: 0.022,
+//     negativity: 0.046,
+//     neutrality: 0.932,
+//     compound: -0.9552,
+//     label: 'NEGATIVE',
+//   },
+//   {
+//     user: 'Tracy',
+//     text: "Make it stop! The first quarter of the book was okay, though I was waiting for something to actually make me care. It was a story about family and secrets and interaction - but then the interaction stopped and with no segue a woman is talking about her history and the abuse she endured and war and infant mortality... it's not clear if she's having 'an episode', if she's talking TO someone, or what.I began forwarding through random (long) chunks to try to get past this depressing and (so far) pointless wander down the lane of memories not happy - but it seemed to never stop! Past the halfway point of the (abridged) book, I finally had had enough. I'm sure someone is enlightened or enriched or empowered by this kind of story. It sure ain't me. ",
+//     rating: '1',
+//     positivity: 0.084,
+//     negativity: 0.197,
+//     neutrality: 0.719,
+//     compound: -0.9653,
+//     label: 'NEGATIVE',
+//   },
+//   {
+//     user: 'Dona',
+//     text: "I found my audiobook copy of THE KITCHEN GOD'S WIFE by Amy Tan on Scrib'd!Winnie has finally reached a point in her life when she must come clean with her daughter about who she was before she became a refugee sum American and a mother. Such secrets she has always hidden, professed to protect her daughter. More likely, she also needed to protect herself. Some history, war history, cannot be scrubbed clean with the voice, cannot be made fresh by airing out. But her history was not hers alone, still is not. Someone with whom she shares the story is ready to tell it. And so she must as well, at least to her own daughter.This book is mostly comprised of the memories Winnie shares of her life in various locales in China during WWII. She shares about a life of unbelievable hardship-- a horribly abusive husband who beat and raped her, harmed their children, wasted away their money and left them in abject poverty, and all the while demanded the utmost deference and subservience from her. She could get no help from her community, which was deeply mistrustful and judgmental of women. And during it all, she exercised astounding patience and cleverness, just waiting for her opportunity at freedom.For me, this was a challenging book to listen to, as Winnie endured many horrible things. She was trapped from every direction, I felt desperate on her behalf at many points in the story. Please accept this as my trigger warning for extreme instances of physical, emotional, and sexual violence against women and children, and loss of fetus. This is a truly heartbreaking story, and also an inspiring story of what one woman is able to suffer in silence, waiting for her moment, so she might escape to a better life.THE KITCHEN GOD'S WIFE is my first book from Amy Tan but I'm looking forward to reading many more books from her.Rating: 🎫🎫🎫🎫 / 5 stolen plane ticketsRecommend? Absolutely!Finished: April 5 2023Read this if you like:🏠 Domestic drama🏘 Small town stories🕰 Historical fiction 🌄 Redemption stories ✈️ Refugee stories👩 Diverse authors and stories",
+//     rating: '5',
+//     positivity: 0.152,
+//     negativity: 0.174,
+//     neutrality: 0.674,
+//     compound: -0.9679,
+//     label: 'NEGATIVE',
+//   },
+//   {
+//     user: 'Bloodorange',
+//     text: "I officially do not want to read anything by Tan again. At least this is how I feel at the moment.Why the three stars: The Kitchen God's Wife is very well written, but I hated what this book was doing to me. The WWII in China is merely a backdrop for the protagonist's personal drama of epic proportions; suffice to say that when something very bad, but not exactly cruel, happened (one of protagonist's children dies, quite straightforwardly, of plague), I felt relief.Winnie (the protagonist's new, American name) was married to a psychopath. Throughout the book, she has to cope with humiliation, degradation, and a plethora of personal tragedies : she is repeatedly, regularly raped, humiliated by her husband in private and in front of their friends, loses children because of her husband's violence and cruelty - directly and indirectly. This is, I think, a book about comradeship and despair, loss and strength; but if you do not bear reading about serious abuse too well, consider skipping this one.",
+//     rating: '3',
+//     positivity: 0.08,
+//     negativity: 0.286,
+//     neutrality: 0.634,
+//     compound: -0.9939,
+//     label: 'NEGATIVE',
+//   },
+//   {
+//     user: 'luce (in the doldrums & very behind reviews)',
+//     text: "| |  blog |  tumblr | ko-fi | |For a book published in the 90s The Kitchen God's Wife comes across as strangely outdated. And I guess in spite of Tan's writing—which is far from mediocre or incompetent—I could not look past the fact that her story was the antithesis of female solidarity.At first I was taken by Tan's storytelling. The first 40 pages or so, those that take place in the 'present', were enjoyable. We learn that Pearl, a woman in her thirties, has always had a difficult relationship with Winnie, her mother. Some of this is due to generational and cultural differences but, as we soon learn, both mother and daughter have kept secrets from each other. When Winnie's sister-in-law Helen/Hulan announces that she can no longer keep silent about their past, Winnie is forced to recount her many trials and hardships to her daughter. This is where the novel lost me. I find this kind of cheesy melodrama meets misery porn to be exceedingly frustrating. Winnie is basically Cinderella or the classic Mary Sue: 99% of people around her use her and abuse her. Every female character, with the exception of Grand Auntie Du, is cruel, vain, stupid, ugly, and or ungrateful. Winnie, on the other hand, is an angel. She is not like other girls. She endures and she suffers because she has aspirations to martyrdom.Given that she is recounting past experiences directly—ie we get a 1st pov—you would think that at one point or another Winnie could express uncertainty over the accuracy of her memories or wonder if others recall things differently. But no! She keeps insisting that 'this is what happened' and that Helen is a liar who remembers things wrong. And, speaking of Helen, rather than painting a complex and fraught friendship, Tan presents us with the goody two shoes Winnie and the ugly, stupid, and venal Helen who is not only a horrible friend to Winnie but a lousy human being.Anyway, Winnie recounts her tragic past: her mother abandons her, she is shunned by her wealthy father and raised by cartoonishly wicked relatives. In relating these experiences Winnie alway makes a point of emphasising her inherent goodness and beauty, often by making little digs about women's failings. Winnie ends up marrying a horrible man who possess only vices. Her reminded me of the 'bad' men from The Giver of Stars and novels by Kristin Hannah. Personally, I prefer more nuanced characters. Tan also often conflates a characters' physical appearance with their personality—so if one has an ugly character they will be indeed 'ugly' on the outside—which feels a tad...old-fashioned? Maybe it would be more suited to a novel dated from the 19th century than the 1990s.The only sections that were somewhat interesting and whinging-free were the ones that stuck to facts. For example, when Tan writes details statics and about the Sino-Japanese War (as opposed to Winnie's own experiences in it). When she writes of Nanking I felt much more horrified and moved than I was by anything related to Winnie.Sadly, Winnie's narrative is more intent on dissing on Helen than anything else. Here are some the lovely things she says/thinks about Helen: “Her mouth dropped open to let this thought come in and nourish her brain. I was thinking, Good, even though she is uneducated, she is quick to learn something new.” / “She was plump, but not in that classical way of a peach whose pink skin is nearly bursting with sweetness. Her plumpness was round and overflowing in uneven spots, more like a steamed dumpling with too much filling leaking out of the sides. She had thick ankles and large hands, and feet as broad as boat paddles. ” / her hair was “lumpy” / she had no sense of fashion, none at all.” / “a simple country girl”.And Winnie goes on to tell Pearl that: “I am not being critical in remembering her features just because I am angry with her now”. Sure hon, go on and keep lying to yourself. Winnie never takes any responsibility. Everything is and or always was all Helen's fault. Helen is ugly inside and out, “she broke harmony between us. I tell you, that day Hulan showed me her true character. She was not the soft melon head she made everyone believe she was. That girl could throw out sharp words, slicing fast as any knife”. And of course, “She’s the complaining one, not I”. I'm not so sure about that one Winnie...the story ended up being less about domestic abuse, war, and survival, then a woman going on and on about how her 'supposed' friend is a trash human being.I swear, every few pages, Winnie would say something such as: “Who is the better cook? You see! I am not boasting. It’s true. ” / “You know what I think? When Jiaguo got his promotion, Hulan gave herself a promotion too! In her mind, she was more important than I was. ” / “She was always unhappy until I was the same level of unhappy as she was.” / “You would think Hulan would remember those hard little cakes, and then put a few coins, or maybe some food, into the beggar girl’s bowl, which is what I did. I’m not saying I did this all the time. But Hulan did not do this even once. Instead she put more food into her own mouth. She added fat onto her body the same way a person saves gold or puts money into a bank account, something she could use if worse came to worst.” / “So you see, I think it was some little river crabs Hulan wanted to eat in Changsha. That’s what made us sick. It stayed in our bodies and broke out one day.” / “She will probably tell you it was instant true love. Maybe for him. But I think she was being practical”....and I cannot stand this lousy portrayal of female 'friendship'. Women, with the exception of Winnie, are catty and fake. Men, with the exception of Winnie's Chinese-American second husband—are stupid, cowardly, or abusive sadists.Other girls Winnie encounters also receive a similar treatment to Helen's one. Winnie sometimes pretends to be nice (claiming that she didn't hate a woman before stressing how selfish or unkind that woman was) but, in actuality, she is anything but. She describes a girl she dismisses as “stuck-up” as having “red as a demon’s” eyes. Her first husband's new wife is not only “bossy” in both attitude and appearance but “stupid” (“You see how stupid his new wife was?”). Winnie also makes some weird comments about Burmese and Cantonese people, seems to relish the idea that Peanut, yet another cruel/vain girl, “who used to pride herself on the paleness of her skin. And now she was almost as dark as a Cantonese!”. And yes, sure, Winnie suffers. Her husband is a monster with no redeeming qualities and with the exception of Grand Auntie Du and her American-born husband...well, everyone else is bad news.I dislike this kind of 'girl-on-girl hate' and the whole Winnie=Cinderella thing was annoying.Thankfully, I bought my copy of this book in a second-hand shop (then again, I will never get back the hours I spent reading this). While I wouldn't recommend this novel to anyone in particular I'm aware that Tan is an extremely popular writer so....maybe it's just me.",
+//     rating: '2',
+//     positivity: 0.085,
+//     negativity: 0.178,
+//     neutrality: 0.736,
+//     compound: -0.9993,
+//     label: 'NEGATIVE',
+//   },
+// ];
+
+// const testRating = 4;
+
+export default function Book() {
+  const { bookId } = useParams();
+  const uuid = useId();
+
+  const { isAuthenticated } = useAuthStore();
+
+  const [book, setBook] = useState<IBook>();
+  const [recommendations, setRecommendations] = useState<IBook[]>([]);
+  const [loadingBook, setLoadingBook] = useState(false);
+  const [reviews, setReviews] = useState<IBookReview[]>([]);
+  const [review, setReview] = useState<IBookReview>();
+  const [rating, setRating] = useState(0);
+
+  const [reviewError, setReviewError] = useState<string>();
+  const [fetchingReview, setFetchingReview] = useState(false);
+
+  const { isOpen, onClose, onOpen } = useDisclosure();
+  const {
+    isOpen: isReveiw,
+    onClose: onCloseReview,
+    onOpen: onOpenReview,
+  } = useDisclosure();
+  const columnCount = useBreakpointValue({ base: 2, md: 3, lg: 4 });
+
+  const openReveiwHandler = (review: IBookReview) => {
+    setReview(review);
+    onOpenReview();
+  };
+
+  const closeReveiwHandler = () => {
+    setReview(undefined);
+    onCloseReview();
+  };
+
+  const setDefaultReview = () => {
+    setReviews([]);
+    setRating(0);
+  };
+
+  useEffect(() => {
+    const fetchBook = async () => {
+      if (!bookId) return;
+      setLoadingBook(true);
+      try {
+        const { data } = await API.bookAPI.findBookById(bookId);
+        const { data: recommendations } = await API.bookAPI.getRecommendation(
+          data.isbn
+        );
+
+        setBook(data);
+        setRecommendations(recommendations);
+      } catch (error) {
+        setBook({} as IBook);
+        setRecommendations([]);
+      } finally {
+        setLoadingBook(false);
+      }
+    };
+
+    fetchBook();
+  }, [bookId]);
+
+  useEffect(() => {
+    const fetchReview = async () => {
+      setFetchingReview(true);
+      setReviewError(undefined);
+
+      try {
+        if (!bookId) {
+          setDefaultReview();
+          setFetchingReview(false);
+          return;
+        }
+        setFetchingReview(true);
+
+        const { data } = await API.bookAPI.getBookReviews(bookId);
+
+        if (!data) {
+          setDefaultReview();
+        }
+
+        setReviews(data.reviews);
+        setRating(data.rating);
+      } catch (err) {
+        setReviews([]);
+        setRating(0);
+        const error = err as Error | AxiosError;
+
+        if (axios.isAxiosError(error)) {
+          setReviewError(error.response?.data?.message || 'An error occurred');
+        } else {
+          setReviewError(error.message);
+        }
+      } finally {
+        setFetchingReview(false);
+      }
+    };
+
+    fetchReview();
+  }, [bookId]);
+
+  if (loadingBook && fetchingReview) return <Loading />;
+
+  return (
+    <Container maxW="100%" px={10} py={8}>
+      <VStack spacing={8} w="100%">
+        <Heading textAlign={'center'} mb="4">
+          {book?.title}
+        </Heading>
+        <Text as="p" textAlign={'center'}>
+          {book?.author}, {book?.year_of_publication}
+        </Text>
+
+        {!reviewError && rating && (
+          <Flex w="100%" justifyContent="center" alignItems={'center'}>
+            <Rating code="page" length={rating} />
+          </Flex>
+        )}
+
+        <Stack direction={['column', 'column', 'column', 'row']} spacing={8}>
+          <Box w={['100%', '100%', '100%', '50%']}>
+            <VStack
+              spacing={6}
+              position="sticky"
+              top="5"
+              zIndex="sticky"
+              overflow={'auto'}
+            >
+              <Button
+                display={isAuthenticated ? 'block' : 'none'}
+                onClick={onOpen}
+                colorScheme="facebook"
+              >
+                add to bookshelf
+              </Button>
+              <Image src={book?.image_url_l} alt={book?.title} />
+              <Flex
+                gap="4"
+                wrap="wrap"
+                justifyContent="center"
+                alignItems="center"
+              >
+                {book?.genres?.map((tag, i) => (
+                  <Tag key={uuid + book.id + i} colorScheme="teal">
+                    {tag}
+                  </Tag>
+                ))}
+              </Flex>
+              <Text as="p" textAlign={'center'}>
+                {book?.description}
+              </Text>
+            </VStack>
+          </Box>
+
+          <VStack spacing={6} w={['100%', '100%', '100%', '50%']}>
+            <Text as="h3" textAlign={'center'}>
+              Book Recommendations
+            </Text>
+            <Grid
+              w="100%"
+              templateColumns={[
+                'repeat(1, 1fr)',
+                'repeat(2, 1fr)',
+                'repeat(3, 1fr)',
+                'repeat(2, 1fr)',
+              ]}
+              gap={6}
+            >
+              {recommendations?.map((book) => (
+                <BookCard key={book.id} book={book} />
+              ))}
+            </Grid>
+          </VStack>
+        </Stack>
+
+        <Text as="h3" textAlign={'center'}>
+          Book Reviews
+        </Text>
+
+        {reviewError ? (
+          <Text color="red.500">{reviewError}</Text>
+        ) : reviews.length ? (
+          <Grid templateColumns={`repeat(${columnCount}, 1fr)`} gap={4}>
+            {reviews.map((review, idx) => (
+              <BookReviewCard
+                key={idx}
+                review={review}
+                onReview={openReveiwHandler}
+              />
+            ))}
+          </Grid>
+        ) : (
+          <Text as="p" textAlign={'center'}>
+            No reviews yet
+          </Text>
+        )}
+      </VStack>
+
+      <AddBookModal
+        isOpen={isOpen}
+        onClose={onClose}
+        onHandleSubmit={() => {
+          onClose();
+        }}
+      />
+
+      {review && (
+        <BookReviewModal
+          review={review}
+          isOpen={isReveiw}
+          onClose={closeReveiwHandler}
+        />
+      )}
+    </Container>
+  );
+}
+
+
+===== src/pages/Book/components/Card/BookReviewCard.tsx =====
+
+import { Card, CardBody, Flex, Text, VStack } from '@chakra-ui/react';
+import { IBookReview } from 'src/shared/interfaces';
+import Rating from '../Rating/Rating';
+
+interface IProps {
+  review: IBookReview;
+  onReview: (review: IBookReview) => void;
+}
+
+export default function BookReviewCard(props: IProps) {
+  const { review, onReview } = props;
+
+  return (
+    <Card
+      w="100%"
+      h="100%"
+      transition={'all 0.2s ease-in-out'}
+      _hover={{
+        cursor: 'pointer',
+        bg: 'blackAlpha.300',
+      }}
+      onClick={() => onReview(review)}
+    >
+      <CardBody textAlign="center">
+        <VStack gap="6">
+          <Text as="h3" textAlign="center">
+            {review.user}
+          </Text>
+          <Rating code="card" length={+review.rating} />
+
+          <Flex w="100%" justifyContent={'space-around'}>
+            <Text>review point: {Math.floor(review.compound * 10)}</Text>
+            <Text>overall review: {review.label}</Text>
+          </Flex>
+        </VStack>
+      </CardBody>
+    </Card>
+  );
+}
+
+
+===== src/pages/Book/components/Modal/AddBookModal.tsx =====
+
+import {
+  Button,
+  Input,
+  Modal,
+  ModalBody,
+  ModalCloseButton,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalOverlay,
+  Select,
+} from '@chakra-ui/react';
+import { useEffect, useState } from 'react';
+import { useUserStore } from 'src/flux/store';
+
+type Props = {
+  isOpen: boolean;
+  onClose: () => void;
+  onHandleSubmit: () => void;
+};
+
+export default function AddBookModal(props: Props) {
+  const { isOpen, onClose, onHandleSubmit } = props;
+
+  const { user } = useUserStore();
+
+  const [options, setOptions] = useState<{ value: string; option: string }[]>(
+    []
+  );
+  const [bookshelfName, setBookshelfName] = useState('');
+  const [bookshelfId, setBookshelfId] = useState('');
+  const [isCreate, setIsCreate] = useState(true);
+  // const bookshelves = [...user?.bookshelves?.private ?? [], ...user?.bookshelves?.public ?? []];
+
+  useEffect(() => {
+    const bookshelves = [
+      ...(user?.bookshelves?.private ?? []),
+      ...(user?.bookshelves?.public ?? []),
+    ];
+    setOptions(
+      bookshelves.map((bookshelf) => {
+        return { value: bookshelf.id, option: bookshelf.name };
+      })
+    );
+  }, [user?.bookshelves?.private, user?.bookshelves?.public]);
+
+  useEffect(() => {
+    if (options.length < 1) setIsCreate(false);
+  }, [options]);
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose}>
+      <ModalOverlay backdropFilter="blur(10px) hue-rotate(15deg)" />
+      <ModalContent>
+        <ModalHeader>Add Book To Bookshelf</ModalHeader>
+        <ModalCloseButton />
+        <ModalBody>
+          {isCreate ? (
+            <Input
+              placeholder="Create New Bookshelf"
+              value={bookshelfName}
+              onChange={(e) => setBookshelfName(e.target.value)}
+            />
+          ) : (
+            <Select
+              placeholder="Select Bookshelf"
+              onChange={(e) => setBookshelfId(e.target.value)}
+            >
+              {options.map((el) => (
+                <option key={el.value} value={el.value}>
+                  {el.option}
+                </option>
+              ))}
+            </Select>
+          )}
+        </ModalBody>
+
+        <ModalFooter>
+          <Button variant="outline" colorScheme="red" mr={3} onClick={onClose}>
+            cancel
+          </Button>
+          <Button
+            isDisabled={!bookshelfId && !bookshelfName}
+            variant="solid"
+            colorScheme="twitter"
+            onClick={onHandleSubmit}
+          >
+            Add To Bookshelf
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+}
+
+
+===== src/pages/Book/components/Modal/BookReviewModal.tsx =====
+
+import {
+  Button,
+  Modal,
+  ModalBody,
+  ModalCloseButton,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalOverlay,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
+import { IBookReview } from 'src/shared/interfaces';
+import Rating from '../Rating/Rating';
+
+interface IProps {
+  review: IBookReview;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export default function BookReviewModal(props: IProps) {
+  const { review, isOpen, onClose } = props;
+
+  return (
+    <Modal
+      blockScrollOnMount={true}
+      closeOnOverlayClick={true}
+      isOpen={isOpen}
+      onClose={onClose}
+    >
+      <ModalOverlay backdropFilter="blur(10px)" />
+      <ModalContent>
+        <ModalHeader textAlign={'center'}>
+          <VStack gap="3">
+            <Text>{review.user}</Text>
+            <Rating code="modal" length={+review.rating} />
+            <Text fontWeight={500}>{`( ${review.label} )`}</Text>
+          </VStack>
+        </ModalHeader>
+        <ModalCloseButton />
+        <ModalBody>{review.text}</ModalBody>
+
+        <ModalFooter>
+          <Button colorScheme="blue" mr={3} onClick={onClose}>
+            Close
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+}
+
+
+===== src/pages/Book/components/Rating/Rating.tsx =====
+
+import { HStack, Text } from '@chakra-ui/react';
+
+export default function Rating({
+  code,
+  length,
+  ...rest
+}: {
+  code: string;
+  length: number;
+}) {
+  const renderStarRating = () =>
+    Array.from({ length }, (_, index) => (
+      <Text key={`${code}-star-${index}`}>&#9733;</Text>
+    ));
+  return <HStack {...rest}>{renderStarRating()}</HStack>;
+}
+
+
+===== src/pages/Books/Books.tsx =====
+
+import { Grid, GridItem, useDisclosure } from '@chakra-ui/react';
+import { useState, useEffect, useCallback } from 'react';
+import Loading from 'src/components/Preloader/Loading';
+import { IBook } from 'src/shared/interfaces';
+import * as API from 'src/api';
+import { usePaginationStore } from 'src/flux/store';
+import BookCard from 'src/components/Card/BookCard';
+
+export default function Books() {
+  const {
+    isOpen: isLoading,
+    onOpen: onLoading,
+    onClose: onLoaded,
+  } = useDisclosure();
+
+  const {
+    take,
+    currentPage,
+    setCurrentPage,
+    setTotalItems,
+    setTotalPages,
+    setTake,
+  } = usePaginationStore();
+
+  const [books, setBooks] = useState<IBook[]>([]);
+
+  const fetchBooks = useCallback(
+    async (take: string, page: string) => {
+      onLoading();
+      try {
+        const queryString = new URLSearchParams({
+          take: take,
+          page: page,
+        }).toString();
+
+        const { data } = await API.bookAPI.findBooks(queryString);
+
+        setBooks(data.data);
+        setTotalItems(data.meta.totalItems);
+        setTotalPages(data.meta.totalPages);
+        setCurrentPage(data.meta.currentPage);
+        setTake(data.meta.take);
+      } catch (error) {
+        setBooks([]);
+        setCurrentPage(1);
+        setTotalItems(0);
+        setTotalPages(0);
+        setTake(25);
+      } finally {
+        onLoaded();
+      }
+    },
+    [onLoaded, onLoading, setCurrentPage, setTake, setTotalItems, setTotalPages]
+  );
+
+  useEffect(() => {
+    fetchBooks(take.toString(), currentPage.toString());
+  }, [currentPage, fetchBooks, take]);
+
+  if (isLoading) return <Loading />;
+
+  return (
+    <Grid
+      templateColumns={[
+        'repeat(1, 1fr)',
+        'repeat(1, 1fr)',
+        'repeat(2, 1fr)',
+        'repeat(3, 1fr)',
+        'repeat(4, 1fr)',
+      ]}
+      gap={6}
+    >
+      {books.map((book) => {
+        return (
+          <GridItem key={book.id} w="100%">
+            <BookCard book={book} />
+          </GridItem>
+        );
+      })}
+    </Grid>
+  );
+}
+
+
+===== src/pages/Bookshelf/Bookshelf.tsx =====
+
+import {
+  Button,
+  Container,
+  Flex,
+  Grid,
+  GridItem,
+  HStack,
+  Heading,
+  Table,
+  TableCaption,
+  TableContainer,
+  Tbody,
+  Td,
+  Text,
+  Th,
+  Thead,
+  Tr,
+  VStack,
+  useDisclosure,
+} from '@chakra-ui/react';
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { IBookshelf } from 'src/shared/interfaces';
+import * as API from 'src/api';
+import Loading from 'src/components/Preloader/Loading';
+import Error from 'src/components/Error/Error';
+import BookCard from 'src/components/Card/BookCard';
+import { MdBackupTable, MdGridView } from 'react-icons/md';
+import ForkButton from 'src/components/Button/ForkButton';
+import { useUserStore } from 'src/flux/store';
+import { PAGE_PATH } from 'src/shared/constants';
+import { randomIndex } from 'src/shared/utils/random';
+import BookshelfCard from 'src/components/Card/BookshelfCard';
+import ProfileAvatar from 'src/components/Avatar/ProfileAvatar';
+
+const Bookshelf = () => {
+  const { bookshelfId } = useParams();
+  const navigate = useNavigate();
+
+  const { user } = useUserStore();
+
+  const [bookshelf, setBookshelf] = useState<IBookshelf>();
+  const [recommendtaions, setRecommendations] = useState<IBookshelf[]>([]);
+
+  const {
+    isOpen: loading,
+    onOpen: onLoading,
+    onClose: onLoaded,
+  } = useDisclosure();
+  const { isOpen: isTable, onToggle } = useDisclosure();
+
+  const {
+    isOpen: loadRecom,
+    onOpen: onLoadingRecom,
+    onClose: onLoadedRecom,
+  } = useDisclosure();
+
+  useEffect(() => {
+    if (!bookshelfId) return;
+
+    const isOwner = bookshelf?.owner.id === user?.id;
+
+    if (isOwner) {
+      navigate(PAGE_PATH.USER_BOOKSHELF(bookshelfId));
+    }
+  }, [bookshelf?.owner.id, bookshelfId, navigate, user?.id]);
+
+  useEffect(() => {
+    const fetchBookshelf = async () => {
+      if (!bookshelfId) return;
+      onLoading();
+      try {
+        const { data } = await API.bookshelfAPI.findOne(bookshelfId);
+
+        if (data.books.length > 0) {
+          const index = Math.floor(Math.random() * data.books.length);
+          const { isbn } = data.books[index].book;
+
+          if (isbn) {
+            const { data: recom } = await API.bookshelfAPI.getRecommendation(
+              isbn
+            );
+
+            setRecommendations(recom);
+          }
+        }
+        setBookshelf(data);
+      } catch (error) {
+        setBookshelf({} as IBookshelf);
+        setRecommendations([]);
+      } finally {
+        onLoaded();
+      }
+    };
+
+    fetchBookshelf();
+  }, [bookshelfId, onLoaded, onLoading]);
+
+  useEffect(() => {
+    async function fetchRecommendations() {
+      const isbnList = bookshelf?.books.map(({ book }) => book.isbn);
+      const isbn = isbnList ? isbnList[randomIndex(isbnList.length)] : null;
+
+      onLoadingRecom();
+      try {
+        const { data } = await API.bookshelfAPI.getRecommendation(isbn);
+        setRecommendations(data);
+      } catch (error) {
+        setRecommendations([]);
+      } finally {
+        onLoadedRecom();
+      }
+    }
+
+    fetchRecommendations();
+  }, [onLoadedRecom, onLoadingRecom, user, bookshelf]);
+
+  if (loading) return <Loading />;
+  if (!bookshelf) return <Error />;
+
+  return (
+    <Container maxW="100%" px={10} py="8">
+      <VStack spacing={4} mb={4}>
+        <Heading textAlign={'center'}>
+          {bookshelf.name.replace(/\b\w+/g, function (txt) {
+            return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
+          })}
+        </Heading>
+        <HStack spacing={4}>
+          <Text as={'p'} fontSize={'sm'} textColor={'gray.500'}>
+            {bookshelf._count.books} books
+          </Text>
+          <Text as={'p'} fontSize={'sm'} textColor={'gray.500'}>
+            {bookshelf._count.userForks} forks
+          </Text>
+        </HStack>
+
+        <Flex
+          justifyContent={'center'}
+          alignItems={'center'}
+          flexDir={'column'}
+          gap="2"
+          padding="4"
+          borderRadius={'md'}
+          transition={'all 0.2s ease-in-out'}
+          bgColor={'gray.700'}
+          _hover={{
+            cursor: 'pointer',
+            backgroundColor: 'gray.800',
+          }}
+          onClick={() => navigate(PAGE_PATH.USER(bookshelf.owner.id))}
+        >
+          <ProfileAvatar
+            src={bookshelf.owner.profileImgUrl}
+            size={'xl'}
+            name={`${bookshelf.owner.firstName} ${bookshelf.owner.lastName}`}
+            expression={bookshelf.owner.expression}
+          />
+          <Text
+            as={'p'}
+            textAlign={'center'}
+            fontSize={'sm'}
+            textColor={'gray.500'}
+          >
+            {`${bookshelf.owner.firstName} ${bookshelf.owner.lastName}`}
+          </Text>
+        </Flex>
+
+        <Text as={'h4'} textAlign={'center'} fontSize={'lg'}>
+          {bookshelf.description}
+        </Text>
+
+        <Button
+          leftIcon={isTable ? <MdGridView /> : <MdBackupTable />}
+          colorScheme="facebook"
+          variant="solid"
+          onClick={onToggle}
+        >
+          {isTable ? 'show books as grid' : 'show books as table'}
+        </Button>
+
+        <ForkButton bookshelf={bookshelf} />
+
+        {isTable ? (
+          <TableContainer w="100%" wordBreak={'break-all'}>
+            <Table colorScheme="facebook">
+              <TableCaption>{`${bookshelf.owner.firstName}'s collenction`}</TableCaption>
+              <Thead>
+                <Tr>
+                  <Th>ISBN</Th>
+                  <Th>Title</Th>
+                  <Th>Author</Th>
+                  <Th>Publisher</Th>
+                  <Th isNumeric>Publish Date</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {bookshelf.books.map(({ book }) => (
+                  <Tr
+                    key={book.id}
+                    _hover={{
+                      cursor: 'pointer',
+                      backgroundColor: 'gray.900',
+                      transition: 'all 0.2s ease-in-out',
+                    }}
+                    onClick={() => navigate(`/books/${book.id}`)}
+                  >
+                    <Td w={'18'}> {book.isbn}</Td>
+                    <Td maxW={80}>
+                      <Text wordBreak={'break-word'}>
+                        {`${book.title.slice(0, 50)} ${
+                          book.title.length > 50 ? '...' : ''
+                        }`}
+                      </Text>
+                    </Td>
+                    <Td>{book.author}</Td>
+                    <Td>{book.publisher}</Td>
+                    <Td w={'12'} isNumeric>
+                      {book.year_of_publication}
+                    </Td>
+                  </Tr>
+                ))}
+              </Tbody>
+            </Table>
+          </TableContainer>
+        ) : (
+          <Grid
+            w="100%"
+            templateColumns={[
+              'repeat(1, 1fr)',
+              'repeat(1, 1fr)',
+              'repeat(2, 1fr)',
+              'repeat(3, 1fr)',
+              'repeat(4, 1fr)',
+            ]}
+            gap={6}
+          >
+            {bookshelf.books.map(({ book }) => (
+              <GridItem key={book.id} position="relative" role="group">
+                <BookCard book={book} />
+              </GridItem>
+            ))}
+          </Grid>
+        )}
+
+        <Text>Recommended Bookshelf</Text>
+        {loadRecom ? (
+          <Text>Loading...</Text>
+        ) : (
+          <Grid
+            w="100%"
+            templateColumns={[
+              'repeat(1, 1fr)',
+              'repeat(1, 1fr)',
+              'repeat(2, 1fr)',
+              'repeat(3, 1fr)',
+              'repeat(4, 1fr)',
+            ]}
+            gap={6}
+          >
+            {recommendtaions.map((bookshelf) => (
+              <GridItem key={bookshelf.id} w="100%">
+                <BookshelfCard bookshelf={bookshelf} />
+              </GridItem>
+            ))}
+          </Grid>
+        )}
+      </VStack>
+    </Container>
+  );
+};
+
+export default Bookshelf;
+
+
+===== src/pages/Bookshelves/Bookshelves.tsx =====
+
+import { Grid, GridItem, useDisclosure } from '@chakra-ui/react';
+import { useState, useEffect, useCallback } from 'react';
+import BookshelfCard from 'src/components/Card/BookshelfCard';
+import Loading from 'src/components/Preloader/Loading';
+import { IBookshelf } from 'src/shared/interfaces';
+import * as API from 'src/api';
+import { usePaginationStore } from 'src/flux/store';
+
+const Bookshelves = () => {
+  const {
+    isOpen: isLoading,
+    onOpen: onLoading,
+    onClose: onLoaded,
+  } = useDisclosure();
+
+  const {
+    take,
+    currentPage,
+    setCurrentPage,
+    setTotalItems,
+    setTotalPages,
+    setTake,
+  } = usePaginationStore();
+
+  const [bookshelves, setBookshelves] = useState<IBookshelf[]>([]);
+
+  const fetchBookshelves = useCallback(
+    async (take: string, page: string) => {
+      onLoading();
+      try {
+        const queryString = new URLSearchParams({
+          take: take,
+          page: page,
+          owner: 'true',
+          userForks: 'true',
+          _count: 'true',
+        }).toString();
+
+        const { data } = await API.bookshelfAPI.findMany(queryString);
+
+        setBookshelves(data.data);
+        setTotalItems(data.meta.totalItems);
+        setTotalPages(data.meta.totalPages);
+        setCurrentPage(data.meta.currentPage);
+        setTake(data.meta.take);
+      } catch (error) {
+        setBookshelves([]);
+        setCurrentPage(1);
+        setTotalItems(0);
+        setTotalPages(0);
+        setTake(25);
+      } finally {
+        onLoaded();
+      }
+    },
+    [onLoaded, onLoading, setCurrentPage, setTake, setTotalItems, setTotalPages]
+  );
+
+  useEffect(() => {
+    fetchBookshelves(take.toString(), currentPage.toString());
+  }, [take, currentPage, fetchBookshelves]);
+
+  if (isLoading) return <Loading />;
+
+  return (
+    <Grid
+      templateColumns={[
+        'repeat(1, 1fr)',
+        'repeat(1, 1fr)',
+        'repeat(2, 1fr)',
+        'repeat(3, 1fr)',
+        'repeat(4, 1fr)',
+      ]}
+      gap={6}
+    >
+      {bookshelves.map((bookshelf) => {
+        return (
+          <GridItem key={bookshelf.id} w="100%">
+            <BookshelfCard bookshelf={bookshelf} />
+          </GridItem>
+        );
+      })}
+    </Grid>
+  );
+};
+
+export default Bookshelves;
+
+
+===== src/pages/Dashboard/Dashboard.tsx =====
+
+import { useEffect, useState } from 'react';
+import { Box, Container, Link, Stack, Text } from '@chakra-ui/react';
+import { Link as ReachLink } from 'react-router-dom';
+import BookshelfCard from 'src/components/Card/BookshelfCard';
+import DashboardSection from './components/DashboardSection/DashboardSection';
+import UserCard from 'src/components/Card/UserCard';
+import BookCard from 'src/components/Card/BookCard';
+import { IBook, IBookshelf } from 'src/shared/interfaces';
+import * as API from 'src/api';
+import { useUserStore } from 'src/flux/store';
+import { randomIsbn } from 'src/shared/utils/random';
+import { IUserProfile } from 'src/shared/interfaces/index';
+import Loading from 'src/components/Preloader/Loading';
+
+export default function Dashboard() {
+  const { user } = useUserStore();
+  const [popular, setPopular] = useState<IBookshelf[]>([]);
+  const [popularUser, setPopularUser] = useState<IUserProfile[]>([]);
+  const [recommended, setRecommended] = useState<IBookshelf[]>([]);
+  const [books, setBooks] = useState<IBook[]>([]);
+  const [fetchingPopular, setFetchingPopular] = useState(false);
+  const [fetchingRecommended, setFetchingRecommended] = useState(false);
+  const [fetchingBooks, setFetchingBooks] = useState(false);
+  const [fetchingUsers, setFetchingUsers] = useState(false);
+  const [randIsbn, setRandIsbn] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRandIsbn(randomIsbn(user));
+  }, [user]);
+
+  useEffect(() => {
+    const fetchPopularShelves = async () => {
+      setFetchingPopular(true);
+      const queryString = new URLSearchParams({
+        take: '10',
+        owner: 'true',
+        userForks: 'true',
+        _count: 'true',
+      }).toString();
+
+      try {
+        const { data } = await API.bookshelfAPI.getPopular(queryString);
+        setPopular(data);
+      } catch (error) {
+        setPopular([]);
+      } finally {
+        setFetchingPopular(false);
+      }
+    };
+
+    fetchPopularShelves();
+  }, []);
+
+  useEffect(() => {
+    const fetchPopularUsers = async () => {
+      setFetchingUsers(true);
+
+      try {
+        const { data } = await API.userAPI.getPopularUser();
+        setPopularUser(data);
+      } catch (error) {
+        setPopularUser([]);
+      } finally {
+        setFetchingUsers(false);
+      }
+    };
+    fetchPopularUsers();
+  }, []);
+
+  useEffect(() => {
+    const fetchRecommendedBooks = async () => {
+      setFetchingBooks(true);
+      try {
+        const { data } = await API.bookAPI.getRecommendation(randIsbn);
+        setBooks(data);
+      } catch (error) {
+        console.error(error);
+        setBooks([]);
+      } finally {
+        setFetchingBooks(false);
+      }
+    };
+
+    fetchRecommendedBooks();
+  }, [randIsbn]);
+
+  useEffect(() => {
+    const fetchRecommendedBookshelves = async () => {
+      setFetchingRecommended(true);
+      try {
+        const { data } = await API.bookshelfAPI.getRecommendation(randIsbn);
+        setRecommended(data);
+      } catch (error) {
+        console.error(error);
+        setRecommended([]);
+      } finally {
+        setFetchingRecommended(false);
+      }
+    };
+
+    fetchRecommendedBookshelves();
+  }, [randIsbn]);
+
+  if (
+    fetchingUsers ||
+    fetchingPopular ||
+    fetchingRecommended ||
+    fetchingBooks
+  ) {
+    return <Loading />;
+  }
+
+  return (
+    <Container maxW="100%" py="8">
+      <Stack spacing={10} textAlign={'center'}>
+        <Text as="h2">Popular Users</Text>
+        <Link as={ReachLink} to="/users">
+          See all
+        </Link>
+
+        <DashboardSection>
+          {popularUser.length ? (
+            popularUser.map((user) => (
+              <Box key={user.id} minW="20rem" maxW={['100%', '20rem']}>
+                <UserCard user={user} />
+              </Box>
+            ))
+          ) : (
+            <Text>No users found</Text>
+          )}
+        </DashboardSection>
+
+        <Text as="h2">Popular Bookshelves</Text>
+        <Link as={ReachLink} to="/bookshelves">
+          See all
+        </Link>
+
+        <DashboardSection>
+          {popular.length ? (
+            popular.map((bookshelf) => (
+              <Box key={bookshelf.id} minW="20rem" maxW={['100%', '20rem']}>
+                <BookshelfCard bookshelf={bookshelf} />
+              </Box>
+            ))
+          ) : (
+            <Text>No bookshelves found</Text>
+          )}
+        </DashboardSection>
+
+        <Text as="h2">Recommended Books</Text>
+        <Link as={ReachLink} to="/books">
+          See All
+        </Link>
+
+        <DashboardSection>
+          {books.length ? (
+            books.map((book) => (
+              <Box key={book.id} minW="20rem" maxW={['100%', '20rem']}>
+                <BookCard book={book} />
+              </Box>
+            ))
+          ) : (
+            <Text>No bookshelves found</Text>
+          )}
+        </DashboardSection>
+
+        <Text as="h2">Recommended Bookshelves</Text>
+        <Link as={ReachLink} to="/bookshelves">
+          See All
+        </Link>
+
+        <DashboardSection>
+          {recommended.length ? (
+            recommended.map((bookshelf) => (
+              <Box key={bookshelf.id} minW="20rem" maxW={['100%', '20rem']}>
+                <BookshelfCard bookshelf={bookshelf} />
+              </Box>
+            ))
+          ) : (
+            <Text>No bookshelves found</Text>
+          )}
+        </DashboardSection>
+      </Stack>
+    </Container>
+  );
+}
+
+
+===== src/pages/Dashboard/components/DashboardSection/DashboardSection.tsx =====
+
+import { HStack } from '@chakra-ui/react';
+import React from 'react';
+
+export default function DashboardSection({
+  children,
+}: {
+  children: JSX.Element | JSX.Element[];
+}) {
+  return (
+    <HStack width="100%" my="6" gap="4" pb="4" overflow={'auto'}>
+      {children}
+    </HStack>
+  );
+}
+
+
+===== src/pages/Profile/Profile.tsx =====
+
+import { useEffect } from 'react';
+import {
+  Avatar,
+  Box,
+  Button,
+  Container,
+  Flex,
+  Image,
+  Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  TabPanels,
+  Tabs,
+  Text,
+  useDisclosure,
+} from '@chakra-ui/react';
+import { AddIcon } from '@chakra-ui/icons';
+import { useNavigate } from 'react-router-dom';
+import { FaCamera } from 'react-icons/fa';
+
+import { useUserStore } from 'src/flux/store/user.store';
+import * as API from 'src/api';
+import Loading from 'src/components/Preloader/Loading';
+import { ICreateBookshelf, Visibility } from 'src/shared/interfaces';
+
+import BookshelfTable from './components/Table/BookshelfTable';
+import ForkedshelfTable from './components/Table/ForkedshelfTable';
+import BookshelfFormModal from './components/Modal/BookshelfFormModal';
+
+const Profile = () => {
+  const navigate = useNavigate();
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  const {
+    isOpen: loading,
+    onOpen: onLoading,
+    onClose: onLoaded,
+  } = useDisclosure();
+
+  const { user, setInitialUser, setUser, addUserBookshelf } = useUserStore();
+
+  const initialFormValues: ICreateBookshelf = {
+    name: '',
+    description: '',
+    visible: Visibility.PUBLIC,
+    books: [],
+  };
+
+  const submitHandler = async (formValues: ICreateBookshelf) => {
+    try {
+      const { data } = await API.userAPI.createBookshelf(formValues);
+      addUserBookshelf(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      onClose();
+    }
+  };
+
+  const fetchUser = async () => {
+    onLoading();
+    try {
+      const { data } = await API.userAPI.getMe();
+
+      setUser(data);
+    } catch (error) {
+      setInitialUser();
+      navigate('/');
+    } finally {
+      onLoaded();
+    }
+  };
+
+  useEffect(() => {
+    fetchUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (loading) return <Loading message="loading user" />;
+
+  return (
+    <>
+      <Box>
+        <Image
+          bg="teal.500"
+          h="260px"
+          w="100%"
+          src="https://images.unsplash.com/photo-1419640303358-44f0d27f48e7?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1385&q=80"
+          objectFit="cover"
+        />
+        <Box position="relative" mb={16}>
+          <Box
+            position="absolute"
+            top="50%"
+            left="50%"
+            transform="translate(-50%, -50%)"
+          >
+            <Avatar
+              size="xl"
+              name={`${user?.firstName} ${user?.lastName}`}
+              src={user?.profileImgUrl}
+              border="2px solid teal"
+            />
+          </Box>
+        </Box>
+        <Container maxW="100%">
+          <Stack gap="10">
+            <Text
+              as={'h1'}
+              fontSize="2xl"
+              fontWeight="bold"
+              mt="4"
+              textAlign="center"
+            >
+              {`${user?.firstName} ${user?.lastName}`}
+            </Text>
+
+            <Flex flexDir={['column', 'row']} justifyContent="center" gap="8">
+              <Button
+                rightIcon={<AddIcon />}
+                colorScheme="facebook"
+                variant="outline"
+                onClick={onOpen}
+              >
+                Create New Bookshelf
+              </Button>
+              <Button
+                rightIcon={<FaCamera />}
+                colorScheme="facebook"
+                variant="solid"
+                onClick={() => navigate('/profile/mood-assistant')}
+              >
+                Mood Assistant
+              </Button>
+            </Flex>
+
+            <Tabs isFitted variant="enclosed">
+              <TabList mb="1em">
+                <Tab>Public</Tab>
+                <Tab>Private</Tab>
+                <Tab>Forked</Tab>
+              </TabList>
+              <TabPanels>
+                <TabPanel>
+                  {user?.bookshelves?.public?.length === 0 ? (
+                    <Text textAlign="center" mt={6}>
+                      No bookshelf found
+                    </Text>
+                  ) : (
+                    <BookshelfTable
+                      data={
+                        user?.bookshelves?.public?.length
+                          ? user?.bookshelves?.public
+                          : []
+                      }
+                    />
+                  )}
+                </TabPanel>
+                <TabPanel>
+                  {user?.bookshelves?.private?.length === 0 ? (
+                    <Text textAlign="center" mt={6}>
+                      No bookshelf found
+                    </Text>
+                  ) : (
+                    <BookshelfTable
+                      data={
+                        user?.bookshelves?.private?.length
+                          ? user?.bookshelves?.private
+                          : []
+                      }
+                    />
+                  )}
+                </TabPanel>
+                <TabPanel>
+                  {user?.forkedshelves?.length === 0 ? (
+                    <Text textAlign="center" mt={6}>
+                      No bookshelf found
+                    </Text>
+                  ) : (
+                    <ForkedshelfTable data={user?.forkedshelves || []} />
+                  )}
+                </TabPanel>
+              </TabPanels>
+            </Tabs>
+          </Stack>
+        </Container>
+      </Box>
+
+      <BookshelfFormModal
+        initialFormValues={initialFormValues}
+        isOpen={isOpen}
+        onClose={onClose}
+        submitHandler={submitHandler}
+      />
+    </>
+  );
+};
+
+export default Profile;
+
+
+===== src/pages/Profile/components/Button/ActionButton.tsx =====
+
+import { Button, HStack, Link } from '@chakra-ui/react';
+import { Link as ReachLink } from 'react-router-dom';
+
+interface IProps {
+  path: string;
+  isLoading: boolean;
+  onDeleteClick: () => void;
+}
+
+const ActionButton = (props: IProps) => {
+  const { path, isLoading, onDeleteClick } = props;
+
+  return (
+    <HStack gap={6}>
+      <Link as={ReachLink} to={path}>
+        <Button disabled={isLoading} variant="solid" colorScheme="facebook">
+          Detail
+        </Button>
+      </Link>
+      <Button
+        disabled={isLoading}
+        variant="solid"
+        colorScheme="red"
+        onClick={onDeleteClick}
+      >
+        Delete
+      </Button>
+    </HStack>
+  );
+};
+
+export default ActionButton;
+
+
+===== src/pages/Profile/components/Camera/Camera.tsx =====
+
+import { Box } from '@chakra-ui/react';
+import Webcam from 'react-webcam';
+
+interface Props {
+  webcamRef: React.RefObject<Webcam>;
+  canvasRef: React.RefObject<HTMLCanvasElement>;
+}
+
+export default function Camera(props: Props) {
+  return (
+    <Box
+      position={'relative'}
+      w="100%"
+      maxW="40rem"
+      h="30rem"
+      bgColor="primary.500"
+      rounded={'lg'}
+    >
+      <Webcam
+        ref={props.webcamRef}
+        style={{
+          position: 'absolute',
+          marginLeft: 'auto',
+          marginRight: 'auto',
+          left: 0,
+          right: 0,
+          textAlign: 'center',
+          zIndex: 9,
+          width: 'calc(100% - 1rem)',
+          height: '100%',
+        }}
+      />
+      <canvas
+        ref={props.canvasRef}
+        style={{
+          position: 'absolute',
+          marginLeft: 'auto',
+          marginRight: 'auto',
+          left: 0,
+          right: 0,
+          textAlign: 'center',
+          zIndex: 9,
+          width: 'calc(100% - 1rem)',
+          height: '100%',
+        }}
+      />
+    </Box>
+  );
+}
+
+
+===== src/pages/Profile/components/Modal/BookshelfFormModal.tsx =====
+
+import { useState } from 'react';
+import {
+  Modal,
+  ModalBody,
+  ModalCloseButton,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalOverlay,
+} from '@chakra-ui/react';
+import FormikContainer from 'src/components/Form/FormikContainer';
+import FormikInput from 'src/components/Form/FormikInput';
+import FormikRadio from 'src/components/Form/FormikRadio';
+import FormikTextArea from 'src/components/Form/FormikTextArea';
+import FrormikSelect from 'src/components/Form/FrormikSelect';
+import { ICreateBookshelf, IOption, Visibility } from 'src/shared/interfaces';
+import * as Yup from 'yup';
+import * as API from 'src/api';
+
+interface IProps {
+  isOpen: boolean;
+  initialFormValues: ICreateBookshelf;
+  initialSelectedBooks?: IOption[];
+  onClose: () => void;
+  submitHandler: (values: ICreateBookshelf) => Promise<void>;
+}
+
+let timeoutId: NodeJS.Timeout;
+
+const CreateBookshelfSchema = Yup.object().shape({
+  name: Yup.string()
+    .min(2, 'Too Short!')
+    .max(50, 'Too Long!')
+    .required('Required'),
+  description: Yup.string()
+    .min(2, 'Too Short!')
+    .max(100, 'Too Long!')
+    .required('Required'),
+  visible: Yup.mixed<Visibility>()
+    .oneOf([Visibility.PRIVATE, Visibility.PUBLIC])
+    .required('Required'),
+  books: Yup.array().of(Yup.string<string>()).nullable('a'),
+});
+
+export default function BookshelfFormModal(props: IProps) {
+  const {
+    isOpen,
+    initialFormValues,
+    initialSelectedBooks,
+    onClose,
+    submitHandler,
+  } = props;
+
+  const [options, setOptions] = useState<IOption[]>([]);
+  const [selectedBooks, setSelectedBooks] = useState<IOption[]>(
+    initialSelectedBooks ?? []
+  );
+
+  const fetchBooks = async (title: string) => {
+    const queryString = new URLSearchParams({
+      title,
+    }).toString();
+
+    try {
+      const { data } = await API.bookAPI.findBooks(queryString);
+
+      const options = data.data.map((book) => ({
+        value: book.id,
+        label: book.title,
+      }));
+
+      setOptions(options);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const inputchangeHandler = (newValue: string) => {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+
+    timeoutId = setTimeout(() => {
+      if (newValue.length < 3) return;
+
+      fetchBooks(newValue);
+    }, 1000);
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose}>
+      <ModalOverlay />
+      <ModalContent pt="8">
+        <ModalHeader textAlign="center">Bookshelf Form</ModalHeader>
+        <ModalCloseButton />
+        <ModalBody>
+          <FormikContainer
+            initialValues={initialFormValues}
+            validationSchema={CreateBookshelfSchema}
+            submitHandler={submitHandler}
+          >
+            <FormikInput label="Bookshelf Name" name="name" />
+            <FormikTextArea label="Description" name="description" />
+            <FormikRadio
+              name="visible"
+              label="Visibility"
+              values={['PUBLIC', 'PRIVATE']}
+              options={['Public', 'Private']}
+              defaultValue="PUBLIC"
+            />
+            <FrormikSelect
+              value={selectedBooks}
+              defaultValue={selectedBooks}
+              label="Books"
+              name="books"
+              isMulti={true}
+              options={options}
+              onInputChange={inputchangeHandler}
+              onChange={(values) => {
+                setSelectedBooks(values as IOption[]);
+              }}
+            />
+          </FormikContainer>
+        </ModalBody>
+        <ModalFooter />
+      </ModalContent>
+    </Modal>
+  );
+}
+
+
+===== src/pages/Profile/components/Modal/ChangeVisibleModal.tsx =====
+
+import {
+  Modal,
+  ModalBody,
+  ModalCloseButton,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalOverlay,
+  Text,
+} from '@chakra-ui/react';
+
+interface IProps {
+  isOpen: boolean;
+  onClose: () => void;
+  footer: JSX.Element;
+}
+
+const ChangeVisibleModal = (props: IProps) => {
+  const { isOpen, onClose, footer } = props;
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose}>
+      <ModalOverlay />
+      <ModalContent>
+        <ModalHeader>Confirmation</ModalHeader>
+        <ModalCloseButton />
+        <ModalBody>
+          <Text>Are you sure to change bookshelf status?</Text>
+        </ModalBody>
+
+        <ModalFooter>{footer}</ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+};
+
+export default ChangeVisibleModal;
+
+
+===== src/pages/Profile/components/Modal/DeleteBookshelfModal.tsx =====
+
+import {
+  Button,
+  Modal,
+  ModalBody,
+  ModalCloseButton,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalOverlay,
+  Text,
+} from '@chakra-ui/react';
+
+interface IProps {
+  name: string;
+  isOpen: boolean;
+  onClose: () => void;
+  onClick: () => void;
+}
+
+export default function DeleteBookshelfModal(props: IProps) {
+  const { name, isOpen, onClose, onClick } = props;
+  return (
+    <Modal isOpen={isOpen} onClose={onClose}>
+      <ModalOverlay />
+      <ModalContent>
+        <ModalHeader>Confirmation</ModalHeader>
+        <ModalCloseButton />
+        <ModalBody>
+          <Text>Are you sure to delete bookshelf {name} ?</Text>
+        </ModalBody>
+
+        <ModalFooter>
+          <Button colorScheme="red" mr={3} onClick={onClick}>
+            Delete
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+}
+
+
+===== src/pages/Profile/components/Table/BookshelfTable.tsx =====
+
+import {
+  Table,
+  TableContainer,
+  Tbody,
+  Td,
+  Th,
+  Thead,
+  Tr,
+  useDisclosure,
+} from '@chakra-ui/react';
+
+import DeleteBookshelfModal from '../Modal/DeleteBookshelfModal';
+import { IBookshelf } from 'src/shared/interfaces';
+import ActionButton from '../Button/ActionButton';
+import { dateParser } from 'src/shared/utils/parser';
+import { useState } from 'react';
+import * as API from 'src/api';
+import { useUserStore } from 'src/flux/store';
+import { PAGE_PATH } from 'src/shared/constants';
+import ForkButton from 'src/components/Button/ForkButton';
+
+interface IProps {
+  data: IBookshelf[];
+}
+
+const BookshelfTable = (props: IProps) => {
+  const { data } = props;
+
+  const [bookshelf, setBookshelf] = useState<IBookshelf>();
+  const [isLoading, setIsLoading] = useState(false);
+
+  const { isOpen, onOpen, onClose } = useDisclosure();
+
+  const { user, deleteUserBookshelf } = useUserStore();
+
+  const isOwner = data.some((item) => item.userId === user?.id);
+
+  const deleteBookshelfHandler = async () => {
+    if (!bookshelf) return;
+    setIsLoading(true);
+    try {
+      const { data } = await API.userAPI.deleteUserBookshelf(bookshelf.id);
+      console.log(data);
+      deleteUserBookshelf(data.bookshelfId);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsLoading(false);
+      onClose();
+    }
+  };
+
+  return (
+    <>
+      <TableContainer>
+        <Table size="sm">
+          <Thead>
+            <Tr>
+              <Th>Bookshelf Name</Th>
+              <Th>Total Fork</Th>
+              <Th>Total Book</Th>
+              <Th>Created At</Th>
+              {user && <Th>Action</Th>}
+            </Tr>
+          </Thead>
+          <Tbody>
+            {data.length
+              ? data.map((item) => (
+                  <Tr key={item.id}>
+                    <Td>{item.name}</Td>
+                    <Td>{item._count?.userForks || 0}</Td>
+                    <Td>{item._count?.books || 0}</Td>
+                    <Td>{dateParser(item.createdAt)}</Td>
+                    {user && isOwner ? (
+                      <Td>
+                        <ActionButton
+                          isLoading={isLoading}
+                          path={PAGE_PATH.USER_BOOKSHELF(item.id)}
+                          onDeleteClick={() => {
+                            setBookshelf(item);
+                            onOpen();
+                          }}
+                        />
+                      </Td>
+                    ) : (
+                      <Td width={'10rem'}>
+                        <ForkButton bookshelf={item} />
+                      </Td>
+                    )}
+                  </Tr>
+                ))
+              : null}
+          </Tbody>
+        </Table>
+      </TableContainer>
+      <DeleteBookshelfModal
+        name={bookshelf?.name || ''}
+        isOpen={isOpen}
+        onClose={onClose}
+        onClick={deleteBookshelfHandler}
+      />
+    </>
+  );
+};
+
+export default BookshelfTable;
+
+
+===== src/pages/Profile/components/Table/ForkedshelfTable.tsx =====
+
+import {
+  Table,
+  TableContainer,
+  Tbody,
+  Td,
+  Th,
+  Thead,
+  Tr,
+  useDisclosure,
+} from '@chakra-ui/react';
+import ActionButton from '../Button/ActionButton';
+import { IForkedshelf } from 'src/shared/interfaces';
+import { dateParser } from 'src/shared/utils/parser';
+import { PAGE_PATH } from 'src/shared/constants';
+import * as API from 'src/api';
+import { useUserStore } from 'src/flux/store';
+
+interface IProps {
+  data: IForkedshelf[];
+}
+
+const ForkedshelfTable = (props: IProps) => {
+  const { data } = props;
+  const { deleteUserForkshelf } = useUserStore();
+
+  const { isOpen, onOpen, onClose } = useDisclosure();
+
+  const deleteForkshelfHandler = async (id: string) => {
+    onOpen();
+    try {
+      const { data } = await API.userAPI.deleteForkshelf(id);
+      deleteUserForkshelf(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      onClose();
+    }
+  };
+
+  return (
+    <>
+      <TableContainer>
+        <Table size="sm">
+          <Thead>
+            <Tr>
+              <Th>Bookshelf Name</Th>
+              <Th>Total Fork</Th>
+              <Th>Total Book</Th>
+              <Th>Created At</Th>
+              <Th>Owner</Th>
+              <Th>Action</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {data.map((item) => (
+              <Tr key={item.id}>
+                <Td>{item?.bookshelf?.name}</Td>
+                <Td>{item?.bookshelf?._count?.userForks}</Td>
+                <Td>{item?.bookshelf?._count?.books}</Td>
+                <Td>
+                  {item?.bookshelf?.createdAt
+                    ? dateParser(item?.bookshelf?.createdAt)
+                    : ''}
+                </Td>
+                <Td>
+                  {item?.bookshelf?.owner?.firstName}{' '}
+                  {item?.bookshelf?.owner?.lastName}
+                </Td>
+                <Td>
+                  <ActionButton
+                    isLoading={isOpen}
+                    path={PAGE_PATH.USER_FORKSHELF(item.id)}
+                    onDeleteClick={() => deleteForkshelfHandler(item.id)}
+                  />
+                </Td>
+              </Tr>
+            ))}
+          </Tbody>
+        </Table>
+      </TableContainer>
+    </>
+  );
+};
+
+export default ForkedshelfTable;
+
+
+===== src/pages/Profile/pages/UserAssistant.tsx =====
+
+import {
+  Button,
+  Container,
+  Flex,
+  Grid,
+  GridItem,
+  Spinner,
+  Tag,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
+import { CSSProperties, useRef, useState } from 'react';
+import Webcam from 'react-webcam';
+import Camera from '../components/Camera/Camera';
+import { FaCamera } from 'react-icons/fa';
+import BookCard from 'src/components/Card/BookCard';
+import * as API from 'src/api';
+import { IBook } from 'src/shared/interfaces';
+import { EMOTION_COLOR, EMOTION_LABELS } from 'src/shared/constants';
+
+export default function UserAssistant() {
+  const webcamRef = useRef<Webcam>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [books, setBooks] = useState<IBook[]>([]);
+  const [emotion, setEmotion] = useState<string>('neutral');
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [genres, setGenres] = useState<string[]>([]);
+
+  const captureHandler = async () => {
+    setIsLoading(true);
+    try {
+      if (!webcamRef.current) return;
+
+      const imageSrc = webcamRef.current.getScreenshot();
+
+      if (!imageSrc) return;
+
+      const { data } = await API.bookAPI.getBooksByExpression({
+        imageString64: imageSrc,
+        take: 10,
+      });
+
+      setEmotion(data.expression);
+      setBooks(data.books);
+      setGenres(data.genres);
+    } catch (error) {
+      console.error(error);
+      setEmotion('');
+      setBooks([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Container
+      maxW="100%"
+      py={8}
+      style={
+        {
+          '--chakra-colors-primary-500':
+            EMOTION_COLOR[emotion] || EMOTION_COLOR['neutral'],
+        } as CSSProperties
+      }
+    >
+      <Flex
+        flexDir={['column', 'column', 'column', 'row']}
+        w="100%"
+        h="100%"
+        alignItems={['center', 'center', 'center', 'flex-start']}
+        gap="8"
+        position="relative"
+      >
+        <VStack
+          position={{
+            lg: 'sticky',
+          }}
+          top="8"
+          left="0"
+          w="100%"
+        >
+          <Text as="h3">
+            {emotion
+              ? ` you look ${emotion} ${EMOTION_LABELS[emotion]} now`
+              : 'Take a selfie 📸'}
+          </Text>
+
+          <Camera webcamRef={webcamRef} canvasRef={canvasRef} />
+          <Button
+            rightIcon={<FaCamera />}
+            colorScheme="facebook"
+            variant="solid"
+            onClick={captureHandler}
+          >
+            Mood Assistant
+          </Button>
+
+          <Text as="h3" textAlign={'center'} w="100%">
+            Reccomended book genres
+          </Text>
+
+          <Flex
+            gap="4"
+            flexWrap={'wrap'}
+            justifyContent={'center'}
+            alignItems={'center'}
+          >
+            {genres.map((g, i) => (
+              <Tag
+                key={`tag-${i}-${new Date().getDate()}`}
+                colorScheme="facebook"
+                size="sm"
+                mr={2}
+                mt={2}
+              >
+                {g}
+              </Tag>
+            ))}
+          </Flex>
+        </VStack>
+
+        <Flex w={'100%'} gap="8" flexDir={['column']} position={'relative'}>
+          <Text as="h3" textAlign={'center'} w="100%">
+            Recommended book
+          </Text>
+
+          {isLoading && (
+            <Spinner
+              thickness="4px"
+              speed="0.65s"
+              emptyColor="gray.200"
+              color="blue.500"
+              size="xl"
+              alignSelf={'center'}
+            />
+          )}
+
+          {!isLoading && books.length > 0 && (
+            <Grid
+              templateColumns={[
+                'repeat(1, 1fr)',
+                'repeat(2, 1fr)',
+                'repeat(3, 1fr)',
+                'repeat(2, 1fr)',
+              ]}
+              gap={6}
+            >
+              {books.map((book) => (
+                <GridItem w="100%" key={book.id}>
+                  <BookCard book={book} />
+                </GridItem>
+              ))}
+            </Grid>
+          )}
+
+          {!isLoading && books.length === 0 && (
+            <Text as="h4" textAlign={'center'}>
+              Take a picture 📸 and see what the best books we recommended for
+              you today ✨
+            </Text>
+          )}
+        </Flex>
+      </Flex>
+    </Container>
+  );
+}
+
+
+===== src/pages/Profile/pages/UserBookshelf.tsx =====
+
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  Box,
+  Button,
+  Container,
+  Flex,
+  Grid,
+  GridItem,
+  Heading,
+  HStack,
+  Stack,
+  Text,
+  useDisclosure,
+} from '@chakra-ui/react';
+import { DeleteIcon } from '@chakra-ui/icons';
+import DeleteBookshelfModal from '../components/Modal/DeleteBookshelfModal';
+import ChangeVisibleModal from '../components/Modal/ChangeVisibleModal';
+import { useBookshelfStore, useUserStore } from 'src/flux/store';
+import Error from 'src/components/Error/Error';
+import {
+  ICreateBookshelf,
+  IUpdateBookshelf,
+  Visibility,
+} from 'src/shared/interfaces';
+import * as API from 'src/api';
+import { useEffect } from 'react';
+import Loading from 'src/components/Preloader/Loading';
+import BookCard from 'src/components/Card/BookCard';
+import { PAGE_PATH } from 'src/shared/constants';
+import BookshelfFormModal from '../components/Modal/BookshelfFormModal';
+import { IoMdEye, IoMdEyeOff } from 'react-icons/io';
+import { MdDelete } from 'react-icons/md';
+import { IoPencilOutline } from 'react-icons/io5';
+
+export default function UserBookshelf() {
+  const { bookshelfId } = useParams();
+  const navigate = useNavigate();
+
+  const { bookshelf, setBookshelf } = useBookshelfStore();
+  const { updateUserBookshelves, deleteUserBookshelf } = useUserStore();
+
+  const {
+    isOpen: isStatusOpen,
+    onOpen: onOpenStatus,
+    onClose: onCloseStatus,
+  } = useDisclosure();
+  const {
+    isOpen: isDeleteOpen,
+    onOpen: onOpenDelete,
+    onClose: onCloseDelete,
+  } = useDisclosure();
+  const {
+    isOpen: isUpdateFormOpen,
+    onOpen: onUpdateFormOpen,
+    onClose: onUpdateFormClose,
+  } = useDisclosure();
+  const {
+    isOpen: loading,
+    onOpen: setLoading,
+    onClose: setLoaded,
+  } = useDisclosure();
+
+  const updateBooksHandler = async (newBookshelf: ICreateBookshelf) => {
+    if (!bookshelfId) return;
+    if (!bookshelf) return;
+    setLoading();
+    try {
+      const { data } = await API.userAPI.updateUserBookshelf(
+        bookshelfId,
+        newBookshelf
+      );
+
+      setBookshelf(data);
+      updateUserBookshelves(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoaded();
+      onUpdateFormClose();
+    }
+  };
+
+  const updateUserBookshelfHandler = async (
+    bookshelfData: IUpdateBookshelf
+  ) => {
+    if (!bookshelfId) return;
+    if (!bookshelf) return;
+    setLoading();
+    try {
+      const { data } = await API.userAPI.updateUserBookshelf(
+        bookshelfId,
+        bookshelfData
+      );
+      setBookshelf(data);
+      updateUserBookshelves(data);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoaded();
+      onCloseStatus();
+    }
+  };
+
+  const removeBookHandler = async (bookId: string) => {
+    if (!bookshelfId) return;
+    if (!bookshelf) return;
+    setLoading();
+    try {
+      const { data } = await API.userAPI.removeUserBookshelfBook(
+        bookshelfId,
+        bookId
+      );
+
+      const newBookshelf = {
+        ...bookshelf,
+        books: bookshelf.books.filter((x) => x.book.id !== data.bookId),
+      };
+
+      setBookshelf(newBookshelf);
+      updateUserBookshelves(newBookshelf);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoaded();
+      onUpdateFormClose();
+    }
+  };
+
+  const deleteBookshelfHandler = async () => {
+    if (!bookshelf?.id) return;
+
+    setLoading();
+    try {
+      const { data } = await API.userAPI.deleteUserBookshelf(bookshelf?.id);
+      deleteUserBookshelf(data.bookshelfId);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      navigate(PAGE_PATH.PROFILE);
+      onCloseDelete();
+      setLoaded();
+    }
+  };
+
+  const isPublic = bookshelf?.visible || Visibility.PUBLIC;
+
+  useEffect(() => {
+    const fetchBookshelf = async () => {
+      if (!bookshelfId) return;
+
+      setLoading();
+      try {
+        const { data } = await API.userAPI.getUserBookshelf(bookshelfId);
+        setBookshelf(data);
+      } catch (error) {
+        navigate(PAGE_PATH.PROFILE);
+      } finally {
+        setLoaded();
+      }
+    };
+
+    fetchBookshelf();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookshelfId, setBookshelf, setLoaded, setLoading]);
+
+  if (!bookshelf) return <Error />;
+  if (loading) return <Loading />;
+
+  return (
+    <>
+      <Container minW="100%" pl={10} py={8}>
+        <Stack gap={6}>
+          <Heading textAlign="center">{bookshelf.name}</Heading>
+          <HStack justifyContent="center" gap={6}>
+            <Text>Total Book: {bookshelf._count?.books || 0}</Text>
+            <Text>Total Fork: {bookshelf._count?.userForks || 0}</Text>
+          </HStack>
+
+          <Flex flexDir="row" gap={6}>
+            <Flex w="100%" flexDir="column" gap={6}>
+              <Box maxH={60} overflow="auto">
+                <Text as="p" textAlign="center">
+                  {bookshelf.description}
+                </Text>
+              </Box>
+              <Flex
+                flexDir={['column', 'row']}
+                gap={6}
+                alignSelf="center"
+                mt="auto"
+              >
+                <Button
+                  variant="solid"
+                  colorScheme="facebook"
+                  onClick={onUpdateFormOpen}
+                  leftIcon={<IoPencilOutline />}
+                >
+                  Update Bookshelf
+                </Button>
+                <Button
+                  variant="outline"
+                  colorScheme="facebook"
+                  onClick={onOpenStatus}
+                  leftIcon={isPublic ? <IoMdEyeOff /> : <IoMdEye />}
+                >
+                  Set as {isPublic ? 'Private' : 'Public'} Bookshelf
+                </Button>
+              </Flex>
+            </Flex>
+          </Flex>
+
+          <Flex w="100%" justifyContent="center">
+            <Button
+              size={'sm'}
+              variant="solid"
+              colorScheme="red"
+              onClick={onOpenDelete}
+              leftIcon={<MdDelete />}
+            >
+              Delete Bookshelf
+            </Button>
+          </Flex>
+
+          <Grid
+            w="100%"
+            templateColumns={[
+              'repeat(2, 1fr)',
+              'repeat(2, 1fr)',
+              'repeat(3, 1fr)',
+              'repeat(4, 1fr)',
+            ]}
+            gap={6}
+          >
+            {bookshelf.books.map(({ book }) => (
+              <GridItem key={book.id}>
+                <Box>
+                  <BookCard book={book} />
+                </Box>
+                <Box
+                  right="0"
+                  top="0"
+                  display="none"
+                  position="absolute"
+                  p={1}
+                  borderRadius="sm"
+                  _groupHover={{
+                    display: 'block',
+                  }}
+                  _hover={{
+                    color: 'red.500',
+                    bg: 'red.100',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => removeBookHandler(book.id)}
+                >
+                  <DeleteIcon fontSize={24} />
+                </Box>
+              </GridItem>
+            ))}
+          </Grid>
+        </Stack>
+      </Container>
+
+      <ChangeVisibleModal
+        isOpen={isStatusOpen}
+        onClose={onCloseStatus}
+        footer={
+          <Button
+            colorScheme="blue"
+            mr={3}
+            onClick={() =>
+              updateUserBookshelfHandler({
+                description: bookshelf.description,
+                name: bookshelf.name,
+
+                visible: isPublic ? Visibility.PRIVATE : Visibility.PUBLIC,
+              })
+            }
+          >
+            Change To {isPublic ? 'Private' : 'Public'}
+          </Button>
+        }
+      />
+
+      <BookshelfFormModal
+        initialFormValues={{
+          name: bookshelf.name,
+          description: bookshelf.description,
+          visible: bookshelf.visible,
+          books: bookshelf.books.map(({ book }) => book.id),
+        }}
+        initialSelectedBooks={bookshelf.books.map(({ book }) => ({
+          value: book.id,
+          label: book.title,
+        }))}
+        isOpen={isUpdateFormOpen}
+        onClose={onUpdateFormClose}
+        submitHandler={updateBooksHandler}
+      />
+
+      <DeleteBookshelfModal
+        name={bookshelf.name}
+        isOpen={isDeleteOpen}
+        onClose={onCloseDelete}
+        onClick={deleteBookshelfHandler}
+      />
+    </>
+  );
+}
+
+
+===== src/pages/Profile/pages/UserForkshelf.tsx =====
+
+import {
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardBody,
+  Container,
+  Flex,
+  Heading,
+  HStack,
+  Stack,
+  Table,
+  TableContainer,
+  Tbody,
+  Td,
+  Text,
+  Th,
+  Thead,
+  Tr,
+} from '@chakra-ui/react';
+import { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import * as API from 'src/api';
+import { PAGE_PATH } from 'src/shared/constants';
+import { IUserForkshelf } from 'src/shared/interfaces';
+
+const UserForkshelf = () => {
+  const { forkshelfId } = useParams();
+  const navigate = useNavigate();
+
+  const [forkedshelf, setForkedshelf] = useState<IUserForkshelf>();
+
+  useEffect(() => {
+    const fetchForkedshelf = async () => {
+      if (!forkshelfId) return;
+      try {
+        const { data } = await API.userAPI.getUserForkshelf(forkshelfId);
+        setForkedshelf(data);
+      } catch (error) {
+        console.log(error);
+      }
+    };
+
+    fetchForkedshelf();
+  }, [forkshelfId]);
+
+  if (!forkedshelf) return null;
+
+  return (
+    <Container minW="100%" pl={10} py={8}>
+      <Stack gap={6}>
+        <Heading textAlign="center">{forkedshelf.bookshelf.name}</Heading>
+        <HStack justifyContent="center" gap={6}>
+          <Text>Total Book: {forkedshelf.bookshelf._count?.books || 0}</Text>
+          <Text>
+            Total Fork: {forkedshelf.bookshelf._count?.userForks || 0}
+          </Text>
+        </HStack>
+        <Flex justifyContent="center">
+          <Button
+            colorScheme="red"
+            variant="outline"
+            onClick={() => console.log(forkshelfId)}
+          >
+            Delete
+          </Button>
+        </Flex>
+        <Flex flexDir="row" gap={20}>
+          <Flex w="100%" flexDir="column" alignItems="center" gap={6}>
+            <Text as="h4">Original Bookshelf Owner</Text>
+            <Avatar
+              size="2xl"
+              src={forkedshelf.bookshelf.owner.profileImgUrl}
+              name={`${forkedshelf.bookshelf.owner.firstName} ${forkedshelf.bookshelf.owner.lastName}`}
+            />
+            <Text as="h3" color="teal.300">
+              {forkedshelf.bookshelf.owner.firstName}{' '}
+              {forkedshelf.bookshelf.owner.lastName}
+            </Text>
+            <Text as="p" textAlign="center" fontStyle="italic">
+              {forkedshelf.bookshelf.description}
+            </Text>
+          </Flex>
+          <Flex w="100%" flexDir="column" gap={6}>
+            <Text as="h4">Forked By</Text>
+            <Box h={80} overflow="auto">
+              <Stack gap={6}>
+                {forkedshelf?.bookshelf?.userForks?.map(({ reader }) => {
+                  const name = `${reader.firstName} ${reader.lastName}`;
+                  return (
+                    <Box
+                      key={reader.id}
+                      w="100%"
+                      p={6}
+                      borderRadius="6"
+                      background="blackAlpha.300"
+                    >
+                      <Flex flexDir="row" alignItems="center" gap={6}>
+                        <Avatar
+                          size="md"
+                          src={reader.profileImgUrl}
+                          name={name}
+                        />
+                        <Text as="h4" color="teal.300">
+                          {name}
+                        </Text>
+                      </Flex>
+                    </Box>
+                  );
+                })}
+              </Stack>
+            </Box>
+          </Flex>
+        </Flex>
+
+        <Text as="h2" textAlign="center">
+          Books
+        </Text>
+
+        <Card>
+          <CardBody>
+            <TableContainer>
+              <Table variant="simple">
+                <Thead>
+                  <Tr>
+                    <Th>ISBN</Th>
+                    <Th>Title</Th>
+                    <Th>Author</Th>
+                    <Th>Publisher</Th>
+                    <Th isNumeric>Year</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {forkedshelf?.bookshelf?.books?.map(({ book }) => {
+                    return (
+                      <Tr
+                        key={book.id}
+                        transition={'all .2s ease-in-out'}
+                        _hover={{
+                          cursor: 'pointer',
+                          background: 'facebook.900',
+                        }}
+                        onClick={() => navigate(PAGE_PATH.BOOK(book.id))}
+                      >
+                        <Td width={4}>{book.isbn}</Td>
+                        <Td>
+                          {`${book.title.slice(0, 50)}${
+                            book.title.length > 50 ? ' ...' : ''
+                          }`}
+                        </Td>
+                        <Td>{book.author}</Td>
+                        <Td>{book.publisher}</Td>
+                        <Td isNumeric>{book.year_of_publication}</Td>
+                      </Tr>
+                    );
+                  })}
+                </Tbody>
+              </Table>
+            </TableContainer>
+          </CardBody>
+        </Card>
+      </Stack>
+    </Container>
+  );
+};
+
+export default UserForkshelf;
+
+
+===== src/pages/User/User.tsx =====
+
+import { useEffect, useState } from 'react';
+import {
+  Box,
+  Container,
+  HStack,
+  Image,
+  Stack,
+  Text,
+  VStack,
+} from '@chakra-ui/react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useUserStore } from 'src/flux/store';
+import * as API from 'src/api';
+import { IUserProfile } from 'src/shared/interfaces';
+import Loading from 'src/components/Preloader/Loading';
+import BookshelfTable from '../Profile/components/Table/BookshelfTable';
+import ProfileAvatar from 'src/components/Avatar/ProfileAvatar';
+
+export default function User() {
+  const { user: currentUser } = useUserStore();
+  const { userId } = useParams();
+  const navigate = useNavigate();
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [user, setUser] = useState<IUserProfile | null>(null);
+
+  useEffect(() => {
+    if (userId === currentUser?.id) {
+      navigate('/profile');
+    }
+  }, [currentUser?.id, navigate, userId]);
+
+  useEffect(() => {
+    const fetchUser = async () => {
+      if (!userId) {
+        navigate('/404');
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const { data } = await API.userAPI.getUserById(userId);
+
+        setUser(data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchUser();
+  }, [navigate, userId]);
+
+  if (isLoading) {
+    return <Loading />;
+  }
+
+  return (
+    <>
+      <Box>
+        <Image
+          bg="teal.500"
+          h="260px"
+          w="100%"
+          src="https://images.unsplash.com/photo-1419640303358-44f0d27f48e7?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=1385&q=80"
+          objectFit="cover"
+        />
+        <Box position="relative" mb={16}>
+          <Box
+            position="absolute"
+            top="50%"
+            left="50%"
+            transform="translate(-50%, -50%)"
+          >
+            <ProfileAvatar
+              size="xl"
+              name={`${user?.firstName} ${user?.lastName}`}
+              src={user?.profileImgUrl}
+              expression={user?.expression}
+            />
+          </Box>
+        </Box>
+      </Box>
+
+      <Container maxW="100%">
+        <Stack gap="10">
+          <VStack>
+            <Text
+              as={'h1'}
+              fontSize="2xl"
+              fontWeight="bold"
+              mt="4"
+              textAlign="center"
+            >
+              {`${user?.firstName} ${user?.lastName}`}
+            </Text>
+
+            <HStack spacing="24px" justifyContent="center">
+              <Text>Total Fork: {user?._count.forkedshelves}</Text>
+              <Text>Total Bookshelf: {user?._count.bookshelves}</Text>
+            </HStack>
+          </VStack>
+
+          {user?.bookshelves.length === 0 ? (
+            <Text textAlign="center" mt={6}>
+              User has no public bookshelf
+            </Text>
+          ) : (
+            <BookshelfTable
+              data={user?.bookshelves?.length ? user?.bookshelves : []}
+            />
+          )}
+        </Stack>
+      </Container>
+    </>
+  );
+}
+
+
+===== src/pages/Users/Users.tsx =====
+
+import { Grid, GridItem, useDisclosure } from '@chakra-ui/react';
+import { useState, useEffect, useCallback } from 'react';
+import Loading from 'src/components/Preloader/Loading';
+import { IUserProfile } from 'src/shared/interfaces';
+import * as API from 'src/api';
+import { usePaginationStore } from 'src/flux/store';
+import UserCard from 'src/components/Card/UserCard';
+
+export default function Books() {
+  const {
+    isOpen: isLoading,
+    onOpen: onLoading,
+    onClose: onLoaded,
+  } = useDisclosure();
+
+  const {
+    take,
+    currentPage,
+    setCurrentPage,
+    setTotalItems,
+    setTotalPages,
+    setTake,
+  } = usePaginationStore();
+
+  const [users, setUsers] = useState<IUserProfile[]>([]);
+
+  const fetchBooks = useCallback(
+    async (take: string, page: string) => {
+      onLoading();
+      try {
+        const queryString = new URLSearchParams({
+          take: take,
+          page: page,
+        }).toString();
+
+        const { data } = await API.userAPI.findUsers(queryString);
+
+        setUsers(data.data);
+        setTotalItems(data.meta.totalItems);
+        setTotalPages(data.meta.totalPages);
+        setCurrentPage(data.meta.currentPage);
+        setTake(data.meta.take);
+      } catch (error) {
+        setUsers([]);
+        setCurrentPage(1);
+        setTotalItems(0);
+        setTotalPages(0);
+        setTake(25);
+      } finally {
+        onLoaded();
+      }
+    },
+    [onLoaded, onLoading, setCurrentPage, setTake, setTotalItems, setTotalPages]
+  );
+
+  useEffect(() => {
+    fetchBooks(take.toString(), currentPage.toString());
+  }, [currentPage, fetchBooks, take]);
+
+  if (isLoading) return <Loading />;
+
+  return (
+    <Grid
+      templateColumns={[
+        'repeat(1, 1fr)',
+        'repeat(1, 1fr)',
+        'repeat(2, 1fr)',
+        'repeat(3, 1fr)',
+        'repeat(4, 1fr)',
+      ]}
+      gap={6}
+    >
+      {users.map((user) => {
+        return (
+          <GridItem key={user.id} w="100%">
+            <UserCard user={user} />
+          </GridItem>
+        );
+      })}
+    </Grid>
+  );
+}
+
+
+===== src/pages/index.ts =====
+
+export { default as Dashboard } from './Dashboard/Dashboard';
+export { default as Profile } from './Profile/Profile';
+export { default as Bookshelves } from './Bookshelves/Bookshelves';
+export { default as Bookshelf } from './Bookshelf/Bookshelf';
+export { default as Books } from './Books/Books';
+export { default as Book } from './Book/Book';
+export { default as UserBookshelf } from './Profile/pages/UserBookshelf';
+export { default as UserForkshelf } from './Profile/pages/UserForkshelf';
+export { default as UserAssistant } from './Profile/pages/UserAssistant';
+export { default as Users } from './Users/Users';
+export { default as User } from './User/User';
+
+
+===== src/routes/PrivateRoute.tsx =====
+
+import { Navigate } from 'react-router-dom';
+import { useAuthStore } from 'src/flux/store';
+
+const PrivateRoute = ({ children }: { children: JSX.Element }) => {
+  const { isAuthenticated } = useAuthStore();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/" />;
+  }
+
+  return children;
+};
+
+export default PrivateRoute;
+
+
+===== src/routes/router.tsx =====
+
+import { createBrowserRouter, Outlet } from 'react-router-dom';
+import SidebarLayout from '../layouts/SidebarLayout';
+import * as pages from '../pages';
+import PrivateRoute from './PrivateRoute';
+import Error from 'src/components/Error/Error';
+import { PAGE } from 'src/shared/constants';
+import ExploreLayout from 'src/layouts/ExploreLayout';
+
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <SidebarLayout />,
+    errorElement: <Error />,
+    children: [
+      { index: true, element: <pages.Dashboard /> },
+      {
+        path: PAGE.PROFILE,
+        element: (
+          <PrivateRoute>
+            <Outlet />
+          </PrivateRoute>
+        ),
+        children: [
+          {
+            index: true,
+            element: <pages.Profile />,
+          },
+          {
+            path: PAGE.MOOD_ASSISTANT,
+            element: <pages.UserAssistant />,
+            caseSensitive: true,
+          },
+          { path: PAGE.USER_BOOKSHELF, element: <pages.UserBookshelf /> },
+          {
+            path: PAGE.USER_FORKSHELF,
+            element: <pages.UserForkshelf />,
+            caseSensitive: true,
+          },
+        ],
+      },
+      {
+        path: PAGE.BOOKSHELVES,
+        element: <ExploreLayout />,
+        children: [{ index: true, element: <pages.Bookshelves /> }],
+      },
+      {
+        path: PAGE.BOOKSHELVES + '/:bookshelfId',
+        element: <pages.Bookshelf />,
+      },
+      {
+        path: PAGE.BOOKS,
+        element: <ExploreLayout />,
+        children: [
+          {
+            index: true,
+            element: <pages.Books />,
+          },
+        ],
+      },
+      {
+        path: PAGE.BOOKS + '/:bookId',
+        element: <pages.Book />,
+      },
+      {
+        path: PAGE.USERS,
+        element: <ExploreLayout />,
+        children: [
+          {
+            index: true,
+            element: <pages.Users />,
+          },
+        ],
+      },
+      {
+        path: PAGE.USERS + '/:userId',
+        element: <pages.User />,
+      },
+    ],
+  },
+]);
+
+export default router;
+
+
+===== src/shared/constants/index.ts =====
+
+export const PAGE = {
+  PROFILE: 'profile',
+  MOOD_ASSISTANT: 'mood-assistant',
+  USER_BOOKSHELF: 'bookshelves/:bookshelfId',
+  USER_FORKSHELF: 'forkshelves/:forkshelfId',
+  BOOKSHELVES: 'bookshelves',
+  FORKSHELVES: 'forkshelves',
+  BOOKS: 'books',
+  USERS: 'users',
+  USER: 'users/:userId',
+};
+
+export const PAGE_PATH = {
+  MAIN: '/',
+
+  PROFILE: `/${PAGE.PROFILE}`,
+  USER_BOOKSHELF: (bookshelfId: string) =>
+    `/${PAGE.PROFILE}/bookshelves/${bookshelfId}`,
+  USER_ASSISTANT: `/${PAGE.PROFILE}/${PAGE.MOOD_ASSISTANT}`,
+  USER_FORKSHELF: (forkshelfId: string) =>
+    `/${PAGE.PROFILE}/forkshelves/${forkshelfId}`,
+
+  BOOKSHELVES: `/${PAGE.BOOKSHELVES}`,
+  BOOKSHELF: (bookshelfId: string) => `/${PAGE.BOOKSHELVES}/${bookshelfId}`,
+
+  BOOKS: `/${PAGE.BOOKS}`,
+  BOOK: (bookId: string) => `/${PAGE.BOOKS}/${bookId}`,
+
+  USERS: `/${PAGE.USERS}`,
+  USER: (userId: string) => `/${PAGE.USERS}/${userId}`,
+};
+
+export const EMOTION_COLOR: { [key: string]: string } = {
+  neutral: '#3e8e7e',
+  happy: '#FFBF00',
+  sad: '#4B5D67',
+  angry: '#EB1D36',
+  disgust: '#606C5D',
+  fear: '#905E96',
+  surprised: '#F07DEA',
+};
+
+export const EMOTION_LABELS: { [key: string]: string } = {
+  neutral: '🙂',
+  happy: '😁',
+  sad: '😢',
+  angry: '😠',
+  disgust: '🤢',
+  fear: '😨',
+  surprised: '😮',
+};
+
+
+===== src/shared/interfaces/index.ts =====
+
+export interface IAuth {
+  isAuthenticated: boolean;
+}
+
+export interface IUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  profileImgUrl: string;
+  totalForks?: number;
+  bookshelves?: {
+    private: IBookshelf[];
+    public: IBookshelf[];
+  };
+  forkedshelves?: IForkedshelf[];
+  _count?: {
+    bookshelves: number;
+    forkedshelves: number;
+  };
+  expression: Expression;
+}
+
+export interface IUserProfile {
+  id: string;
+  firstName: string;
+  lastName: string;
+  sub: string;
+  profileImgUrl: string;
+  bookshelves: IBookshelf[];
+  _count: {
+    bookshelves: number;
+    forkedshelves: number;
+  };
+  expression: Expression;
+}
+
+export interface IBook {
+  id: string;
+  isbn: string;
+  title: string;
+  author: string;
+  year_of_publication: number;
+  publisher: string;
+  image_url_s: string;
+  image_url_m: string;
+  image_url_l: string;
+  description: string;
+  book_path: string;
+  genres: string[];
+}
+
+export enum Visibility {
+  PUBLIC = 'PUBLIC',
+  PRIVATE = 'PRIVATE',
+}
+
+export enum Expression {
+  neutral = 'neutral',
+  happy = 'happy',
+  sad = 'sad',
+  angry = 'angry',
+  disgust = 'disgust',
+  fear = 'fear',
+  surprised = 'surprised',
+}
+
+export interface IBookshelfBook {
+  bookshelfId: string;
+  bookId: string;
+  assignedAt: Date;
+  book: IBook;
+}
+
+export interface IBookshelf {
+  id: string;
+  name: string;
+  description: string;
+  visible: Visibility;
+  createdAt: string;
+  updatedAt: string;
+  userId: string;
+  books: IBookshelfBook[];
+  _count: {
+    books: number;
+    userForks: number;
+  };
+  owner: IUser;
+  userForks?: {
+    reader: IUser;
+  }[];
+}
+
+export interface IForkedshelf {
+  id: string;
+  readerId: string;
+  bookshelfId: string;
+  bookshelves?: IBookshelf[];
+  bookshelf?: IBookshelf;
+}
+
+export interface IUserForkshelf {
+  id: string;
+  readerId: string;
+  bookshelfId: string;
+  bookshelf: IBookshelf;
+}
+
+export interface ICreateBookshelf {
+  name: string;
+  description: string;
+  visible: Visibility;
+  books?: (string | undefined)[] | null | undefined;
+}
+
+export interface IUpdateBookshelf {
+  name?: string;
+  description?: string;
+  visible?: Visibility;
+  books?: (string | undefined)[] | null | undefined;
+}
+
+export interface IFieldInputProps {
+  name: string;
+  label: string;
+}
+
+export interface IOption {
+  value: string;
+  label: string;
+}
+
+export interface IMeta {
+  totalItems: number;
+  currentPage: number;
+  take: number;
+  totalPages: number;
+}
+
+export interface IBookReview {
+  user: string;
+  text: string;
+  rating: string;
+  positivity: number;
+  negativity: number;
+  neutrality: number;
+  compound: number;
+  label: 'POSITIVE' | 'NEGATIVE';
+}
+
+
+===== src/shared/themes/index.ts =====
+
+import { extendTheme } from '@chakra-ui/react';
+import { typography } from './typography';
+
+const config = {
+  initialColorMode: 'dark',
+  useSystemColorMode: false,
+};
+
+const styles = {
+  global: () => ({
+    '*, *::before, &::after': {
+      margin: 0,
+      padding: 0,
+      boxSizing: 'inherit',
+    },
+    body: {
+      boxSizing: 'border-box',
+    },
+    a: {
+      _hover: {
+        textDecoration: 'none !important',
+      },
+    },
+    ...typography,
+  }),
+};
+
+const theme = extendTheme({
+  styles,
+  config,
+});
+
+export default theme;
+
+
+===== src/shared/themes/typography.ts =====
+
+export const typography = {
+  h1: {
+    fontSize: ['3xl', '3xl', '4xl', '4xl', '4xl'],
+    fontWeight: 'black',
+  },
+  h2: {
+    fontSize: ['2xl', '2xl', '3xl', '3xl', '3xl'],
+    fontWeight: 'bold',
+  },
+  h3: {
+    fontSize: ['xl', 'xl', '2xl', '2xl', '2xl'],
+    fontWeight: 'semibold',
+  },
+  h4: {
+    fontSize: ['lg', 'lg', 'xl', 'xl', 'xl'],
+    fontWeight: 'medium',
+  },
+  h5: {
+    fontSize: ['md', 'md', 'lg', 'lg', 'lg'],
+    fontWeight: 'medium',
+  },
+  p: {
+    fontSize: ['sm', 'sm', 'md', 'md', 'md'],
+    fontWeight: 'normal',
+  },
+  small: {
+    fontSize: ['xs', 'xs', 'sm'],
+    fontWeight: 'normal',
+  },
+};
+
+
+===== src/shared/utils/parser.ts =====
+
+export const dateParser = (date: Date | string): string => {
+  return new Date(date).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+  });
+};
+
+
+===== src/shared/utils/random.ts =====
+
+import { IUser } from '../interfaces';
+
+export const randomIndex = (arrLength: number): number => {
+  return Math.floor(Math.random() * arrLength);
+};
+
+export const randomIsbn = (user: IUser): string | null => {
+  if (!user || !user.bookshelves) return null;
+
+  const isbnList = Object.values(user.bookshelves)
+    .flatMap((bs) =>
+      bs?.flatMap((b) => b?.books?.map((book) => book?.book?.isbn || []))
+    )
+    .flat()
+    .filter(Boolean);
+
+  return isbnList[randomIndex(isbnList.length)] || null;
+};
+
+
+===== src/vite-env.d.ts =====
+
+/// <reference types="vite/client" />
+
+
+===== tsconfig.json =====
+
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "baseUrl": "./",
+    "paths": {
+      "src/*": ["src/*"]
+    },
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Linting */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}
+
+
+===== tsconfig.node.json =====
+
+{
+  "compilerOptions": {
+    "composite": true,
+    "skipLibCheck": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true
+  },
+  "include": ["vite.config.ts"]
+}
+
+
+===== vite.config.ts =====
+
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import * as path from 'path';
+
+// https://vitejs.dev/config/
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      src: path.resolve(__dirname, './src'),
+    },
+  },
+  server: {
+    port: 3000,
+  },
+});
